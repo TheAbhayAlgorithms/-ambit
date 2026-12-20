@@ -21,6 +21,7 @@ def _has_binary_fallback(node: Node, source: bytes) -> bool:
         "non_null_expression",
         "as_expression",
         "type_assertion",
+        "parenthesized_expression",
     }:
         current = parent
         parent = current.parent
