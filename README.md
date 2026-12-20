@@ -49,6 +49,17 @@ to write a brand new `0600` file (never overwriting existing files or `.env*` ta
 and `--hide-low-confidence`. `ambit baseline PATH` saves accepted finding fingerprints, and
 `ambit diff FILE_A FILE_B` compares two dotenv files by key names only.
 
+## CLI Commands
+
+- `ambit scan PATH` / `ambit check PATH` — audit project and fail CI on severity threshold
+- `ambit generate PATH` / `ambit docs PATH` — generate `.env.example`, `ENV.md`, or JSON Schema (dry-run default)
+- `ambit diff FILE_A FILE_B` — compare two dotenv files by key names only
+- `ambit baseline PATH` — save accepted finding fingerprints
+- `ambit explain RULE` — inspect rule details and remediation
+- `ambit init [PATH]` — create a default `.ambit.json` config (`0600`, never overwrites)
+- `ambit completion [bash|zsh|fish]` — print shell completion setup
+- `ambit doctor` / `ambit version` — run privacy/grammar self-checks and show version
+
 ## Status
 
-Under active development (Phase 9: Reporters and CI).
+Under active development (Phase 10: CLI Polish).

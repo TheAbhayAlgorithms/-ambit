@@ -33,3 +33,16 @@ def load_config(path: Path | None = None) -> AmbitConfig:
         return AmbitConfig()
     data = json.loads(path.read_text(encoding="utf-8"))
     return AmbitConfig.model_validate(data)
+
+
+def resolve_project_config(
+    project_root: Path,
+    explicit_path: Path | None = None,
+) -> AmbitConfig:
+    """Load explicit config, or auto-discover ``.ambit.json`` inside ``project_root``."""
+    if explicit_path is not None:
+        return load_config(explicit_path)
+    candidate = project_root / ".ambit.json"
+    if candidate.is_file() and not candidate.is_symlink():
+        return load_config(candidate)
+    return AmbitConfig()

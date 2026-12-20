@@ -1,12 +1,13 @@
 """Typer application entry point and core CLI commands for Ambit."""
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Optional
 
 import typer
 
 from ambit import __version__
-from ambit.analysis import diff_env_keys, filter_by_confidence
+from ambit.analysis import diff_env_keys, filter_by_confidence, get_rule_spec
 from ambit.analysis.exit_codes import evaluate_exit_code
 from ambit.cli.doctor import format_doctor_report, run_doctor_checks
 from ambit.core import AmbitConfig, ScanReport
@@ -16,13 +17,21 @@ from ambit.core.baseline import (
     load_baseline,
     save_baseline,
 )
+from ambit.core.config import resolve_project_config
 from ambit.generate import (
     generate_env_docs,
     generate_env_example,
     generate_env_schema,
     write_generated_file,
 )
-from ambit.privacy import output_guard
+from ambit.logger import AmbitLogger
+from ambit.privacy import (
+    install_netguard,
+    output_guard,
+    sanitise_exception,
+    uninstall_netguard,
+    write_owner_only_new,
+)
 from ambit.registry_factory import build_default_pipeline
 from ambit.reporters import emit_report
 
@@ -33,9 +42,36 @@ app = typer.Typer(
 )
 
 
+@dataclass
+class _CliState:
+    quiet: bool = False
+    verbose: bool = False
+    debug: bool = False
+    config_path: Optional[Path] = None
+
+
+_STATE = _CliState()
+
+
 @app.callback()
-def _root() -> None:
+def _root(
+    quiet: Annotated[
+        bool, typer.Option("--quiet", "-q", help="Suppress non-essential output.")
+    ] = False,
+    verbose: Annotated[
+        bool, typer.Option("--verbose", "-v", help="Emit verbose event counts.")
+    ] = False,
+    debug: Annotated[bool, typer.Option("--debug", help="Include file paths in logs.")] = False,
+    config: Annotated[
+        Optional[Path],
+        typer.Option("--config", "-c", help="Path to an explicit .ambit.json config file."),
+    ] = None,
+) -> None:
     """Ambit CLI root callback."""
+    _STATE.quiet = quiet
+    _STATE.verbose = verbose
+    _STATE.debug = debug
+    _STATE.config_path = config
 
 
 @app.command()
@@ -61,7 +97,9 @@ def scan(
     ] = False,
 ) -> None:
     """Scan a project and report environment variable gaps and exposures."""
-    cfg = AmbitConfig(include_low_confidence=not hide_low_confidence)
+    cfg = resolve_project_config(path, _STATE.config_path)
+    if hide_low_confidence:
+        cfg = cfg.model_copy(update={"include_low_confidence": False})
     result = build_default_pipeline().run(path, config=cfg)
     filtered = filter_by_confidence(result.report.findings, cfg)
     report = ScanReport(
@@ -70,7 +108,14 @@ def scan(
         skipped_files=result.report.skipped_files,
         findings=filtered,
     )
-    emit_report(report, fmt=fmt, output_path=output)
+    if _STATE.verbose and not _STATE.quiet:
+        log = AmbitLogger(debug=_STATE.debug)
+        log.log_event(
+            "SCAN_OK",
+            counts={"files": report.scanned_files, "findings": len(report.findings)},
+        )
+    if not _STATE.quiet or output is not None:
+        emit_report(report, fmt=fmt, output_path=output)
 
 
 @app.command()
@@ -92,10 +137,16 @@ def check(
         Optional[Path],
         typer.Option("--output", "-o", help="Write report to a new 0600 file."),
     ] = None,
+    hide_low_confidence: Annotated[
+        bool, typer.Option("--hide-low-confidence", help="Hide low-confidence findings.")
+    ] = False,
 ) -> None:
     """Run CI check with exit codes, --fail-on threshold, and optional baseline."""
-    result = build_default_pipeline().run(path)
-    findings = result.report.findings
+    cfg = resolve_project_config(path, _STATE.config_path)
+    if hide_low_confidence:
+        cfg = cfg.model_copy(update={"include_low_confidence": False})
+    result = build_default_pipeline().run(path, config=cfg)
+    findings = filter_by_confidence(result.report.findings, cfg)
     if baseline_path is not None:
         baseline_obj = load_baseline(baseline_path)
         findings = filter_baselined_findings(findings, baseline_obj)
@@ -105,7 +156,8 @@ def check(
         skipped_files=result.report.skipped_files,
         findings=findings,
     )
-    emit_report(filtered_report, fmt=fmt, output_path=output)
+    if not _STATE.quiet or output is not None:
+        emit_report(filtered_report, fmt=fmt, output_path=output)
     code = evaluate_exit_code(findings, fail_on=fail_on)
     if code != 0:
         raise typer.Exit(code=code)
@@ -146,6 +198,53 @@ def diff(
 
 
 @app.command()
+def explain(
+    rule_id: Annotated[str, typer.Argument(help="Rule identifier such as R001 or R008.")],
+) -> None:
+    """Explain an audit rule and how to remediate it."""
+    spec = get_rule_spec(rule_id)
+    if spec is None:
+        output_guard.emit_stderr(f"Unknown rule ID: {rule_id}\n")
+        raise typer.Exit(code=1)
+    text = (
+        f"{spec.rule_id} - {spec.title} (default severity: {spec.default_severity.value})\n"
+        f"Summary: {spec.summary}\n"
+        f"Fix: {spec.remediation}\n"
+    )
+    output_guard.emit_stdout(text)
+
+
+@app.command()
+def init(
+    path: Annotated[
+        Path, typer.Argument(help="Directory where .ambit.json should be created.")
+    ] = Path("."),
+) -> None:
+    """Create a default .ambit.json configuration file (never overwrites)."""
+    target = path / ".ambit.json"
+    default_cfg = AmbitConfig().model_dump_json(indent=2) + "\n"
+    write_owner_only_new(target, default_cfg)
+    output_guard.emit_stdout(f"Created {target}\n")
+
+
+@app.command()
+def completion(
+    shell: Annotated[str, typer.Argument(help="Target shell: bash, zsh, or fish.")] = "zsh",
+) -> None:
+    """Print shell completion instructions for Ambit."""
+    normalized = shell.strip().lower()
+    if normalized not in {"bash", "zsh", "fish"}:
+        output_guard.emit_stderr(f"Unsupported shell: {shell}\n")
+        raise typer.Exit(code=1)
+    scripts = {
+        "bash": 'eval "$(_AMBIT_COMPLETE=bash_source ambit)"\n',
+        "zsh": 'eval "$(_AMBIT_COMPLETE=zsh_source ambit)"\n',
+        "fish": "_AMBIT_COMPLETE=fish_source ambit | source\n",
+    }
+    output_guard.emit_stdout(scripts[normalized])
+
+
+@app.command()
 def doctor() -> None:
     """Verify privacy guards, permissions, and privilege checks."""
     checks = run_doctor_checks()
@@ -175,7 +274,8 @@ def generate(
     ] = False,
 ) -> None:
     """Generate a placeholder-only .env.example or JSON Schema (dry-run by default)."""
-    result = build_default_pipeline().run(path)
+    cfg = resolve_project_config(path, _STATE.config_path)
+    result = build_default_pipeline().run(path, config=cfg)
     generated = (
         generate_env_schema(result.uses, result.declarations)
         if schema
@@ -202,11 +302,23 @@ def docs(
     ] = False,
 ) -> None:
     """Generate ENV.md documentation (dry-run by default)."""
-    result = build_default_pipeline().run(path)
+    cfg = resolve_project_config(path, _STATE.config_path)
+    result = build_default_pipeline().run(path, config=cfg)
     generated = generate_env_docs(result.uses, result.declarations)
     write_generated_file(generated, output_path=output, to_stdout=stdout)
 
 
 def main() -> None:
-    """Run the Ambit CLI application."""
-    app()
+    """Run the Ambit CLI application with netguard and sanitised error handling."""
+    install_netguard()
+    try:
+        app()
+    except typer.Exit:
+        raise
+    except Exception as exc:
+        safe = sanitise_exception(exc, debug=_STATE.debug)
+        output_guard.emit_stderr(f"Error: {safe}\n")
+        raise typer.Exit(code=1) from None
+    finally:
+        uninstall_netguard()
+        output_guard.clear()
