@@ -34,3 +34,31 @@ def check_r001_used_not_declared(
             )
         )
     return tuple(findings)
+
+
+def check_r002_declared_not_used(
+    uses: tuple[VariableUse, ...],
+    declarations: tuple[VariableDeclaration, ...],
+) -> tuple[Finding, ...]:
+    """R002: Variable is declared in .env/config but never used in code."""
+    used_names = {u.name for u in uses if not u.is_dynamic}
+    seen_unused: set[str] = set()
+    findings: list[Finding] = []
+
+    for decl in declarations:
+        if decl.name in used_names or decl.name in seen_unused:
+            continue
+        seen_unused.add(decl.name)
+        findings.append(
+            Finding(
+                variable_name=decl.name,
+                rule_id="R002",
+                severity=Severity.WARNING,
+                file_path=decl.file_path,
+                line_number=decl.line_number,
+                message="Declared in project config, never used in code.",
+                suggestion=f"Remove {decl.name} if obsolete, or wire it into code.",
+                confidence=0.85,
+            )
+        )
+    return tuple(findings)
