@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ambit.core.file_model import FileKind, ScannedFile
 from ambit.core.findings import Finding, Severity
+from ambit.core.ignores import IgnoreMatcher
 from ambit.exposure.git_index import list_git_tracked_files
 from ambit.sources.dotenv import classify_dotenv_source_kind
 
@@ -35,6 +36,34 @@ def check_r009_tracked_env_files(
                     line_number=1,
                     message="Real .env file is tracked by git.",
                     suggestion=f"Run `git rm --cached {sf.relative_path}` and rotate secrets.",
+                    confidence=1.0,
+                )
+            )
+    return tuple(findings)
+
+
+def check_r010_ungitignored_env_files(
+    root: Path,
+    files: tuple[ScannedFile, ...],
+) -> tuple[Finding, ...]:
+    """R010: Flag real .env files not covered by .gitignore."""
+    matcher = IgnoreMatcher.from_root(root)
+    findings: list[Finding] = []
+    for sf in files:
+        if sf.kind != FileKind.DOTENV:
+            continue
+        if classify_dotenv_source_kind(sf.relative_path) != "dotenv":
+            continue
+        if not matcher.matches_gitignore(sf.relative_path):
+            findings.append(
+                Finding(
+                    variable_name=sf.path.name,
+                    rule_id="R010",
+                    severity=Severity.ERROR,
+                    file_path=sf.relative_path,
+                    line_number=1,
+                    message="Real .env file is not covered by .gitignore.",
+                    suggestion=f"Add {sf.relative_path} to .gitignore.",
                     confidence=1.0,
                 )
             )
