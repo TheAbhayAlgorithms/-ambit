@@ -10,6 +10,7 @@ Ambit is designed so that raw environment variable values cannot be printed, log
 - **Single output chokepoint (`src/ambit/privacy/outputguard.py`)**: All stdout, stderr, and file writes pass through `OutputGuard`, which checks outgoing text against an in-memory, non-loggable, non-picklable set of seen values and aborts with a generic error if any match is found.
 - **Owner-only permissions**: New generated files and reports are written with `0600` permissions, never overwrite existing files, and refuse `.env` targets and `.git` paths.
 - **Zero network calls**: `src/ambit/privacy/netguard.py` blocks non-loopback Python sockets as an in-process tripwire (native extensions or external tools can bypass Python hooks, so use OS firewalls or `--network none` containers for hard isolation).
+- **Safe declaration parsers**: YAML files use `ruamel.yaml` in safe mode, HCL2 and Dockerfiles are parsed statically without execution, Kubernetes Secrets/ConfigMaps extract keys only, and all seen values are registered with `OutputGuard` and immediately dropped.
 
 ## How to Verify
 
