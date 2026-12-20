@@ -34,20 +34,52 @@ def _extract_subscript(node: Node, source: bytes, file_path: str) -> VariableUse
     )
 
 
+_ENV_FUNCS = frozenset({"os.environ.get", "os.environ.setdefault", "os.getenv"})
+_CONFIG_HELPER_FUNCS = frozenset(
+    {
+        "config",
+        "env",
+        "env.str",
+        "env.int",
+        "env.bool",
+        "env.float",
+        "env.list",
+        "env.json",
+    }
+)
+
+
+def _has_default_arg(named_args: list[Node], source: bytes) -> bool:
+    if len(named_args) >= 2:
+        for arg in named_args[1:]:
+            if arg.type == "keyword_argument":
+                name_node = arg.child_by_field_name("name")
+                if name_node is not None and node_text(name_node, source) == "default":
+                    return True
+            else:
+                return True
+    return False
+
+
 def _extract_environ_method(node: Node, source: bytes, file_path: str) -> VariableUse | None:
     func_node = node.child_by_field_name("function")
     args_node = node.child_by_field_name("arguments")
     if func_node is None or args_node is None:
         return None
     func_text = node_text(func_node, source)
-    if func_text not in {"os.environ.get", "os.environ.setdefault", "os.getenv"}:
+    is_core_env = func_text in _ENV_FUNCS
+    is_helper = func_text in _CONFIG_HELPER_FUNCS
+    if not is_core_env and not is_helper:
         return None
     named_args = [c for c in args_node.named_children if c.type != "comment"]
-    if not named_args:
+    if not named_args or named_args[0].type == "keyword_argument":
         return None
     literal = unquote_literal(node_text(named_args[0], source))
+    if literal is None and is_helper:
+        return None
     is_dynamic = literal is None
-    has_default = len(named_args) >= 2 or func_text == "os.environ.setdefault"
+    has_default = _has_default_arg(named_args, source) or func_text == "os.environ.setdefault"
+    confidence = 0.3 if is_dynamic else (0.95 if is_core_env else 0.8)
     return VariableUse(
         name=_DYNAMIC_NAME if literal is None else literal,
         file_path=file_path,
@@ -55,7 +87,7 @@ def _extract_environ_method(node: Node, source: bytes, file_path: str) -> Variab
         access_style=func_text,
         has_default=has_default,
         is_dynamic=is_dynamic,
-        confidence=0.3 if is_dynamic else 0.95,
+        confidence=confidence,
     )
 
 
