@@ -6,7 +6,16 @@ from typing import Annotated, Optional
 import typer
 
 from ambit import __version__
+from ambit.analysis import diff_env_keys, filter_by_confidence
+from ambit.analysis.exit_codes import evaluate_exit_code
 from ambit.cli.doctor import format_doctor_report, run_doctor_checks
+from ambit.core import AmbitConfig, ScanReport
+from ambit.core.baseline import (
+    build_baseline,
+    filter_baselined_findings,
+    load_baseline,
+    save_baseline,
+)
 from ambit.generate import (
     generate_env_docs,
     generate_env_example,
@@ -15,6 +24,7 @@ from ambit.generate import (
 )
 from ambit.privacy import output_guard
 from ambit.registry_factory import build_default_pipeline
+from ambit.reporters import emit_report
 
 app = typer.Typer(
     name="ambit",
@@ -32,6 +42,107 @@ def _root() -> None:
 def version() -> None:
     """Print the installed Ambit version."""
     output_guard.emit_stdout(f"ambit {__version__}\n")
+
+
+@app.command()
+def scan(
+    path: Annotated[
+        Path, typer.Argument(help="Project root directory to scan.")
+    ] = Path("."),
+    fmt: Annotated[
+        str, typer.Option("--format", "-f", help="Report format: terminal, json, markdown, sarif.")
+    ] = "terminal",
+    output: Annotated[
+        Optional[Path],
+        typer.Option("--output", "-o", help="Write report to a new 0600 file."),
+    ] = None,
+    hide_low_confidence: Annotated[
+        bool, typer.Option("--hide-low-confidence", help="Hide low-confidence findings.")
+    ] = False,
+) -> None:
+    """Scan a project and report environment variable gaps and exposures."""
+    cfg = AmbitConfig(include_low_confidence=not hide_low_confidence)
+    result = build_default_pipeline().run(path, config=cfg)
+    filtered = filter_by_confidence(result.report.findings, cfg)
+    report = ScanReport(
+        root_name=result.report.root_name,
+        scanned_files=result.report.scanned_files,
+        skipped_files=result.report.skipped_files,
+        findings=filtered,
+    )
+    emit_report(report, fmt=fmt, output_path=output)
+
+
+@app.command()
+def check(
+    path: Annotated[
+        Path, typer.Argument(help="Project root directory to check.")
+    ] = Path("."),
+    fail_on: Annotated[
+        str, typer.Option("--fail-on", help="Severity threshold: info, warning, error, critical.")
+    ] = "error",
+    fmt: Annotated[
+        str, typer.Option("--format", "-f", help="Report format: terminal, json, markdown, sarif.")
+    ] = "terminal",
+    baseline_path: Annotated[
+        Optional[Path],
+        typer.Option("--baseline", help="Path to a baseline file of accepted findings."),
+    ] = None,
+    output: Annotated[
+        Optional[Path],
+        typer.Option("--output", "-o", help="Write report to a new 0600 file."),
+    ] = None,
+) -> None:
+    """Run CI check with exit codes, --fail-on threshold, and optional baseline."""
+    result = build_default_pipeline().run(path)
+    findings = result.report.findings
+    if baseline_path is not None:
+        baseline_obj = load_baseline(baseline_path)
+        findings = filter_baselined_findings(findings, baseline_obj)
+    filtered_report = ScanReport(
+        root_name=result.report.root_name,
+        scanned_files=result.report.scanned_files,
+        skipped_files=result.report.skipped_files,
+        findings=findings,
+    )
+    emit_report(filtered_report, fmt=fmt, output_path=output)
+    code = evaluate_exit_code(findings, fail_on=fail_on)
+    if code != 0:
+        raise typer.Exit(code=code)
+
+
+@app.command()
+def baseline(
+    path: Annotated[
+        Path, typer.Argument(help="Project root directory to scan.")
+    ] = Path("."),
+    output: Annotated[
+        Path,
+        typer.Option("--output", "-o", help="New baseline file path to write."),
+    ] = Path(".ambit-baseline.json"),
+) -> None:
+    """Save current findings as a baseline file (fingerprints only)."""
+    result = build_default_pipeline().run(path)
+    base = build_baseline(result.report.findings)
+    save_baseline(base, output)
+    output_guard.emit_stdout(
+        f"Saved baseline with {len(base.fingerprints)} fingerprints to {output}.\n"
+    )
+
+
+@app.command()
+def diff(
+    file_a: Annotated[Path, typer.Argument(help="First dotenv file to compare.")],
+    file_b: Annotated[Path, typer.Argument(help="Second dotenv file to compare.")],
+) -> None:
+    """Compare two dotenv files by variable key names only."""
+    res = diff_env_keys(file_a, file_b)
+    lines = [
+        f"Only in {file_a.name}: {', '.join(res.only_in_a) or '(none)'}",
+        f"Only in {file_b.name}: {', '.join(res.only_in_b) or '(none)'}",
+        f"In both: {len(res.in_both)} keys",
+    ]
+    output_guard.emit_stdout("\n".join(lines) + "\n")
 
 
 @app.command()

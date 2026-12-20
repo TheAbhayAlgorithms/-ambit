@@ -42,6 +42,13 @@ example files), `R012` (hard-coded secret defaults), `R013` (whole-environment d
 and `ambit docs PATH` renders `ENV.md`. Both default to dry-run and require `--output NEW_PATH`
 to write a brand new `0600` file (never overwriting existing files or `.env*` targets).
 
+## Reporters & CI
+
+`ambit scan PATH` and `ambit check PATH` support `--format` (`terminal`, `json`, `markdown`, `sarif`),
+`--output` (`0600` new file), `--fail-on` (`info`, `warning`, `error`, `critical`), `--baseline`,
+and `--hide-low-confidence`. `ambit baseline PATH` saves accepted finding fingerprints, and
+`ambit diff FILE_A FILE_B` compares two dotenv files by key names only.
+
 ## Status
 
-Under active development (Phase 8: Generators).
+Under active development (Phase 9: Reporters and CI).
