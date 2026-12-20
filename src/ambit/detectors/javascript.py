@@ -14,6 +14,18 @@ from ambit.detectors.ts_loader import create_parser
 _ENV_OBJECTS = frozenset({"process.env", "import.meta.env", "Bun.env"})
 
 
+def _has_binary_fallback(node: Node, source: bytes) -> bool:
+    parent = node.parent
+    if parent is None:
+        return False
+    if parent.type == "binary_expression":
+        left = parent.child_by_field_name("left")
+        op = parent.child_by_field_name("operator")
+        if left == node and op is not None and node_text(op, source) in {"||", "??"}:
+            return True
+    return False
+
+
 def _extract_member(node: Node, source: bytes, file_path: str) -> VariableUse | None:
     obj = node.child_by_field_name("object")
     prop = node.child_by_field_name("property")
@@ -27,7 +39,7 @@ def _extract_member(node: Node, source: bytes, file_path: str) -> VariableUse | 
         file_path=file_path,
         line_number=node.start_point[0] + 1,
         access_style=f"{obj_text}.X",
-        has_default=False,
+        has_default=_has_binary_fallback(node, source),
         is_dynamic=False,
         confidence=0.95,
     )
@@ -42,16 +54,15 @@ def _extract_subscript(node: Node, source: bytes, file_path: str) -> VariableUse
     if obj_text not in _ENV_OBJECTS:
         return None
     literal = unquote_literal(node_text(idx, source))
-    if literal is None:
-        return None
+    is_dynamic = literal is None
     return VariableUse(
-        name=literal,
+        name="<dynamic>" if literal is None else literal,
         file_path=file_path,
         line_number=node.start_point[0] + 1,
         access_style=f"{obj_text}[]",
-        has_default=False,
-        is_dynamic=False,
-        confidence=0.95,
+        has_default=_has_binary_fallback(node, source),
+        is_dynamic=is_dynamic,
+        confidence=0.3 if is_dynamic else 0.95,
     )
 
 
@@ -66,16 +77,15 @@ def _extract_deno_call(node: Node, source: bytes, file_path: str) -> VariableUse
     if not named:
         return None
     literal = unquote_literal(node_text(named[0], source))
-    if literal is None:
-        return None
+    is_dynamic = literal is None
     return VariableUse(
-        name=literal,
+        name="<dynamic>" if literal is None else literal,
         file_path=file_path,
         line_number=node.start_point[0] + 1,
         access_style="Deno.env.get",
-        has_default=False,
-        is_dynamic=False,
-        confidence=0.95,
+        has_default=_has_binary_fallback(node, source),
+        is_dynamic=is_dynamic,
+        confidence=0.3 if is_dynamic else 0.95,
     )
 
 
