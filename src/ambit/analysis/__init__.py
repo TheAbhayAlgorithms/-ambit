@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from ambit.analysis.catalog import RULE_CATALOG, RuleSpec, get_rule_spec
 from ambit.analysis.confidence import (
     LOW_CONFIDENCE_THRESHOLD,
     filter_by_confidence,
     is_low_confidence,
 )
+from ambit.analysis.diff import EnvKeyDiff, diff_env_keys
 from ambit.analysis.drift import check_r015_environment_drift
 from ambit.analysis.engine import analyze_project, sort_findings
 from ambit.analysis.frameworks import (
@@ -33,7 +35,10 @@ from ambit.analysis.typos import check_r007_near_miss_typos
 __all__ = [
     "CLIENT_EXPOSED_PREFIXES",
     "LOW_CONFIDENCE_THRESHOLD",
+    "RULE_CATALOG",
     "RUNTIME_BUILTIN_VARS",
+    "EnvKeyDiff",
+    "RuleSpec",
     "analyze_project",
     "check_r001_used_not_declared",
     "check_r002_declared_not_used",
@@ -45,7 +50,9 @@ __all__ = [
     "check_r014_empty_required",
     "check_r015_environment_drift",
     "check_r017_undeclared_infra_refs",
+    "diff_env_keys",
     "filter_by_confidence",
+    "get_rule_spec",
     "group_uses_by_name",
     "is_client_exposed_name",
     "is_low_confidence",
