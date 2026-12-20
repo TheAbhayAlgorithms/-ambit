@@ -23,6 +23,12 @@ Docker Compose, Dockerfiles (`ENV`/`ARG`), Kubernetes manifests (keys only for `
 GitHub Actions (`env`, `secrets.*`, `vars.*`), GitLab CI, CircleCI, Terraform (`.tf`/`.tfvars`),
 Makefiles, `package.json` scripts, and Markdown documentation tables.
 
+## Analysis Rules
+
+Ambit reconciles code usage against declarations with `R001`–`R007` (missing, unused,
+undocumented, example gaps, duplicates, naming, near-miss typos), `R014` (empty required values),
+`R015` (key-only environment drift), and `R017` (undeclared CI/Compose/Kubernetes references).
+
 ## Status
 
-Under active development (Phase 5: Declaration Sources).
+Under active development (Phase 6: Analysis Engine).
