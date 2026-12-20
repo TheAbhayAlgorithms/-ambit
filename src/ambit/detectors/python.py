@@ -22,16 +22,15 @@ def _extract_subscript(node: Node, source: bytes, file_path: str) -> VariableUse
     if node_text(value_node, source) != "os.environ":
         return None
     literal = unquote_literal(node_text(sub_node, source))
-    if literal is None:
-        return None
+    is_dynamic = literal is None
     return VariableUse(
-        name=literal,
+        name=_DYNAMIC_NAME if literal is None else literal,
         file_path=file_path,
         line_number=node.start_point[0] + 1,
         access_style="os.environ[]",
         has_default=False,
-        is_dynamic=False,
-        confidence=0.95,
+        is_dynamic=is_dynamic,
+        confidence=0.3 if is_dynamic else 0.95,
     )
 
 
@@ -41,23 +40,22 @@ def _extract_environ_method(node: Node, source: bytes, file_path: str) -> Variab
     if func_node is None or args_node is None:
         return None
     func_text = node_text(func_node, source)
-    if func_text not in {"os.environ.get", "os.environ.setdefault"}:
+    if func_text not in {"os.environ.get", "os.environ.setdefault", "os.getenv"}:
         return None
     named_args = [c for c in args_node.named_children if c.type != "comment"]
     if not named_args:
         return None
     literal = unquote_literal(node_text(named_args[0], source))
-    if literal is None:
-        return None
+    is_dynamic = literal is None
     has_default = len(named_args) >= 2 or func_text == "os.environ.setdefault"
     return VariableUse(
-        name=literal,
+        name=_DYNAMIC_NAME if literal is None else literal,
         file_path=file_path,
         line_number=node.start_point[0] + 1,
         access_style=func_text,
         has_default=has_default,
-        is_dynamic=False,
-        confidence=0.95,
+        is_dynamic=is_dynamic,
+        confidence=0.3 if is_dynamic else 0.95,
     )
 
 
