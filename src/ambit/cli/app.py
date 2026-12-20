@@ -6,9 +6,10 @@ from typing import Annotated, Optional
 import typer
 
 from ambit import __version__
+from ambit.analysis import filter_by_confidence
 from ambit.analysis.exit_codes import evaluate_exit_code
 from ambit.cli.doctor import format_doctor_report, run_doctor_checks
-from ambit.core import ScanReport
+from ambit.core import AmbitConfig, ScanReport
 from ambit.core.baseline import (
     build_baseline,
     filter_baselined_findings,
@@ -55,10 +56,21 @@ def scan(
         Optional[Path],
         typer.Option("--output", "-o", help="Write report to a new 0600 file."),
     ] = None,
+    hide_low_confidence: Annotated[
+        bool, typer.Option("--hide-low-confidence", help="Hide low-confidence findings.")
+    ] = False,
 ) -> None:
     """Scan a project and report environment variable gaps and exposures."""
-    result = build_default_pipeline().run(path)
-    emit_report(result.report, fmt=fmt, output_path=output)
+    cfg = AmbitConfig(include_low_confidence=not hide_low_confidence)
+    result = build_default_pipeline().run(path, config=cfg)
+    filtered = filter_by_confidence(result.report.findings, cfg)
+    report = ScanReport(
+        root_name=result.report.root_name,
+        scanned_files=result.report.scanned_files,
+        skipped_files=result.report.skipped_files,
+        findings=filtered,
+    )
+    emit_report(report, fmt=fmt, output_path=output)
 
 
 @app.command()
