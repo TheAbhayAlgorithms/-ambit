@@ -19,6 +19,7 @@ def test_doctor_passes_under_normal_privileges(monkeypatch: pytest.MonkeyPatch) 
     assert "[PASS] outputguard_tripwire" in result.stdout
     assert "[PASS] netguard_tripwire" in result.stdout
     assert "[PASS] owner_only_permissions" in result.stdout
+    assert "[PASS] pinned_grammars" in result.stdout
 
 
 def test_doctor_fails_when_elevated(monkeypatch: pytest.MonkeyPatch) -> None:
