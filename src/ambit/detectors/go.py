@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from tree_sitter import Node
 
 from ambit.core.config import AmbitConfig
@@ -10,6 +12,30 @@ from ambit.core.findings import VariableUse
 from ambit.detectors.ast_utils import iter_nodes, node_text, read_bounded_bytes, unquote_literal
 from ambit.detectors.fallback import scan_literal_fallback
 from ambit.detectors.ts_loader import create_parser
+
+_STRUCT_TAG_RE = re.compile(r'(?:env|envconfig):"([A-Za-z_][A-Za-z0-9_]*)(?:,[^"]*)?"')
+
+
+def _extract_struct_tag(node: Node, source: bytes, file_path: str) -> list[VariableUse]:
+    tag_node = node.child_by_field_name("tag")
+    if tag_node is None:
+        return []
+    tag_text = node_text(tag_node, source)
+    has_default = "envDefault:" in tag_text or "default=" in tag_text
+    found: list[VariableUse] = []
+    for match in _STRUCT_TAG_RE.finditer(tag_text):
+        found.append(
+            VariableUse(
+                name=match.group(1),
+                file_path=file_path,
+                line_number=node.start_point[0] + 1,
+                access_style="go:struct_tag",
+                has_default=has_default,
+                is_dynamic=False,
+                confidence=0.9,
+            )
+        )
+    return found
 
 
 def _extract_go_call(node: Node, source: bytes, file_path: str) -> VariableUse | None:
@@ -62,4 +88,6 @@ class GoDetector:
                 use = _extract_go_call(node, raw_bytes, scanned_file.relative_path)
                 if use is not None:
                     uses.append(use)
+            elif node.type == "field_declaration":
+                uses.extend(_extract_struct_tag(node, raw_bytes, scanned_file.relative_path))
         return tuple(uses)
