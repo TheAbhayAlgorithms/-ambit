@@ -15,13 +15,21 @@ _ENV_OBJECTS = frozenset({"process.env", "import.meta.env", "Bun.env"})
 
 
 def _has_binary_fallback(node: Node, source: bytes) -> bool:
-    parent = node.parent
+    current = node
+    parent = current.parent
+    while parent is not None and parent.type in {
+        "non_null_expression",
+        "as_expression",
+        "type_assertion",
+    }:
+        current = parent
+        parent = current.parent
     if parent is None:
         return False
     if parent.type == "binary_expression":
         left = parent.child_by_field_name("left")
         op = parent.child_by_field_name("operator")
-        if left == node and op is not None and node_text(op, source) in {"||", "??"}:
+        if left == current and op is not None and node_text(op, source) in {"||", "??"}:
             return True
     return False
 
