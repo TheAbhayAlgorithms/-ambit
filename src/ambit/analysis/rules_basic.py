@@ -62,3 +62,60 @@ def check_r002_declared_not_used(
             )
         )
     return tuple(findings)
+
+
+def check_r003_undocumented(
+    declarations: tuple[VariableDeclaration, ...],
+) -> tuple[Finding, ...]:
+    """R003: Variable in .env is missing from .env.example and docs tables."""
+    documented = {
+        d.name for d in declarations if d.source_kind in {"dotenv_example", "docs_table"}
+    }
+    seen: set[str] = set()
+    findings: list[Finding] = []
+    for decl in declarations:
+        if decl.source_kind != "dotenv" or decl.name in documented or decl.name in seen:
+            continue
+        seen.add(decl.name)
+        findings.append(
+            Finding(
+                variable_name=decl.name,
+                rule_id="R003",
+                severity=Severity.INFO,
+                file_path=decl.file_path,
+                line_number=decl.line_number,
+                message="Declared in .env but missing from .env.example or docs.",
+                suggestion=f"Document {decl.name} with a placeholder in .env.example.",
+                confidence=0.95,
+            )
+        )
+    return tuple(findings)
+
+
+def check_r004_example_missing_from_env(
+    declarations: tuple[VariableDeclaration, ...],
+) -> tuple[Finding, ...]:
+    """R004: Variable in .env.example is missing from .env (key names only)."""
+    env_decls = [d for d in declarations if d.source_kind == "dotenv"]
+    if not env_decls:
+        return ()
+    env_names = {d.name for d in env_decls}
+    seen: set[str] = set()
+    findings: list[Finding] = []
+    for decl in declarations:
+        if decl.source_kind != "dotenv_example" or decl.name in env_names or decl.name in seen:
+            continue
+        seen.add(decl.name)
+        findings.append(
+            Finding(
+                variable_name=decl.name,
+                rule_id="R004",
+                severity=Severity.WARNING,
+                file_path=decl.file_path,
+                line_number=decl.line_number,
+                message="Present in .env.example but missing from .env.",
+                suggestion=f"Add {decl.name} to your local .env if needed.",
+                confidence=0.95,
+            )
+        )
+    return tuple(findings)
