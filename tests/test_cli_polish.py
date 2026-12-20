@@ -105,3 +105,17 @@ def test_main_activates_and_restores_netguard(monkeypatch: pytest.MonkeyPatch) -
     main()
     assert observed == [True]
     assert is_netguard_active() is False
+
+
+def test_cli_check_respects_quiet_and_hide_low_confidence(tmp_path: Path) -> None:
+    """Verify `ambit check --quiet --hide-low-confidence` suppresses stdout."""
+    project = tmp_path / "chk_proj"
+    project.mkdir()
+    (project / "app.py").write_text('import os\nDB = os.environ["REQ_KEY"]\n', encoding="utf-8")
+
+    res = runner.invoke(
+        app,
+        ["--quiet", "check", str(project), "--hide-low-confidence", "--fail-on", "error"],
+    )
+    assert res.exit_code == 1
+    assert res.stdout == ""
