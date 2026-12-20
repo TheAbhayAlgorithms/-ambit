@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import re
+
 from ambit.core.findings import Finding, Severity, VariableDeclaration
+
+_VALID_ENV_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
 
 def check_r005_duplicate_keys(
@@ -28,4 +32,32 @@ def check_r005_duplicate_keys(
             )
         else:
             seen[key] = decl.line_number
+    return tuple(findings)
+
+
+def check_r006_naming_convention(
+    declarations: tuple[VariableDeclaration, ...],
+) -> tuple[Finding, ...]:
+    """R006: Flag variable names that do not follow UPPER_SNAKE_CASE."""
+    seen: set[tuple[str, str]] = set()
+    findings: list[Finding] = []
+    for decl in declarations:
+        if _VALID_ENV_NAME_RE.match(decl.name):
+            continue
+        key = (decl.file_path, decl.name)
+        if key in seen:
+            continue
+        seen.add(key)
+        findings.append(
+            Finding(
+                variable_name=decl.name,
+                rule_id="R006",
+                severity=Severity.INFO,
+                file_path=decl.file_path,
+                line_number=decl.line_number,
+                message="Variable name does not follow UPPER_SNAKE_CASE convention.",
+                suggestion=f"Rename {decl.name} to {decl.name.upper().replace('-', '_')}.",
+                confidence=0.9,
+            )
+        )
     return tuple(findings)
