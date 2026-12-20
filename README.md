@@ -29,6 +29,13 @@ Ambit reconciles code usage against declarations with `R001`–`R007` (missing, 
 undocumented, example gaps, duplicates, naming, near-miss typos), `R014` (empty required values),
 `R015` (key-only environment drift), and `R017` (undeclared CI/Compose/Kubernetes references).
 
+## Exposure & Leak Checks
+
+Ambit also checks for `R008` (secret-looking names behind client prefixes), `R009`/`R010`
+(real `.env` files tracked by git or missing from `.gitignore`), `R011` (token-like shapes in
+example files), `R012` (hard-coded secret defaults), `R013` (whole-environment dumps),
+`R016` (Dockerfile `ENV`/`ARG` secret baking), and `R018` (deprecated annotations).
+
 ## Status
 
-Under active development (Phase 6: Analysis Engine).
+Under active development (Phase 7: Exposure and Leak Checks).
