@@ -137,10 +137,16 @@ def check(
         Optional[Path],
         typer.Option("--output", "-o", help="Write report to a new 0600 file."),
     ] = None,
+    hide_low_confidence: Annotated[
+        bool, typer.Option("--hide-low-confidence", help="Hide low-confidence findings.")
+    ] = False,
 ) -> None:
     """Run CI check with exit codes, --fail-on threshold, and optional baseline."""
-    result = build_default_pipeline().run(path)
-    findings = result.report.findings
+    cfg = resolve_project_config(path, _STATE.config_path)
+    if hide_low_confidence:
+        cfg = cfg.model_copy(update={"include_low_confidence": False})
+    result = build_default_pipeline().run(path, config=cfg)
+    findings = filter_by_confidence(result.report.findings, cfg)
     if baseline_path is not None:
         baseline_obj = load_baseline(baseline_path)
         findings = filter_baselined_findings(findings, baseline_obj)
@@ -150,7 +156,8 @@ def check(
         skipped_files=result.report.skipped_files,
         findings=findings,
     )
-    emit_report(filtered_report, fmt=fmt, output_path=output)
+    if not _STATE.quiet or output is not None:
+        emit_report(filtered_report, fmt=fmt, output_path=output)
     code = evaluate_exit_code(findings, fail_on=fail_on)
     if code != 0:
         raise typer.Exit(code=code)
