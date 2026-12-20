@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ambit.core.config import AmbitConfig
@@ -10,6 +11,8 @@ from ambit.core.findings import VariableDeclaration
 from ambit.privacy import output_guard
 from ambit.sources.yaml_utils import load_safe_yaml_documents, read_bounded_text
 from ambit.valueblind import classify_value
+
+_COMPOSE_VAR_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::?[-+?][^}]*)?\}")
 
 
 def _find_key_line(lines: list[str], key: str) -> int:
@@ -64,6 +67,30 @@ def _extract_env_mapping(
                     )
                 )
     return decls
+
+
+def extract_compose_env_files(text: str) -> tuple[str, ...]:
+    """Return referenced ``env_file`` paths from a Docker Compose file."""
+    paths: list[str] = []
+    for doc in load_safe_yaml_documents(text):
+        if not isinstance(doc, dict):
+            continue
+        services = doc.get("services")
+        if not isinstance(services, dict):
+            continue
+        for svc in services.values():
+            if not isinstance(svc, dict):
+                continue
+            env_file = svc.get("env_file")
+            if isinstance(env_file, str):
+                paths.append(env_file)
+            elif isinstance(env_file, list):
+                for item in env_file:
+                    if isinstance(item, str):
+                        paths.append(item)
+                    elif isinstance(item, dict) and isinstance(item.get("path"), str):
+                        paths.append(item["path"])
+    return tuple(paths)
 
 
 class ComposeSource:
