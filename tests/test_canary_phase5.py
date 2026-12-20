@@ -6,7 +6,15 @@ from pathlib import Path
 
 from ambit.core import AmbitConfig, FileKind, ScannedFile
 from ambit.privacy import output_guard
-from ambit.sources import ComposeSource, DockerfileSource, DotenvSource
+from ambit.sources import (
+    CircleCISource,
+    ComposeSource,
+    DockerfileSource,
+    DotenvSource,
+    GitHubActionsSource,
+    GitLabCISource,
+    KubernetesSource,
+)
 from canary import assert_no_canary_in_text
 
 
@@ -35,5 +43,49 @@ def test_canary_dotenv_compose_dockerfile(tmp_path: Path) -> None:
             AmbitConfig(),
         )
         assert_no_canary_in_text(repr((d1, d2, d3)), [canary])
+    finally:
+        output_guard.clear()
+
+
+def test_canary_k8s_and_ci_sources(tmp_path: Path) -> None:
+    """Verify Kubernetes, GitHub Actions, GitLab, and CircleCI never leak canaries."""
+    canary = "CANARY_CI_9f3b"
+    k8s = tmp_path / "k8s.yaml"
+    k8s.write_text(f"apiVersion: v1\nkind: Secret\nstringData:\n  K: {canary}\n", encoding="utf-8")
+
+    wf_dir = tmp_path / ".github" / "workflows"
+    wf_dir.mkdir(parents=True)
+    gha = wf_dir / "ci.yml"
+    gha.write_text(f"env:\n  G: {canary}\n", encoding="utf-8")
+
+    gl = tmp_path / ".gitlab-ci.yml"
+    gl.write_text(f"variables:\n  L: {canary}\n", encoding="utf-8")
+
+    cc_dir = tmp_path / ".circleci"
+    cc_dir.mkdir()
+    cc = cc_dir / "config.yml"
+    cc.write_text(f"jobs:\n  b:\n    environment:\n      C: {canary}\n", encoding="utf-8")
+
+    output_guard.clear()
+    try:
+        res = (
+            KubernetesSource().extract(
+                ScannedFile(path=k8s, relative_path="k8s.yaml", kind=FileKind.KUBERNETES),
+                AmbitConfig(),
+            ),
+            GitHubActionsSource().extract(
+                ScannedFile(path=gha, relative_path=".github/workflows/ci.yml", kind=FileKind.CI),
+                AmbitConfig(),
+            ),
+            GitLabCISource().extract(
+                ScannedFile(path=gl, relative_path=".gitlab-ci.yml", kind=FileKind.CI),
+                AmbitConfig(),
+            ),
+            CircleCISource().extract(
+                ScannedFile(path=cc, relative_path=".circleci/config.yml", kind=FileKind.CI),
+                AmbitConfig(),
+            ),
+        )
+        assert_no_canary_in_text(repr(res), [canary])
     finally:
         output_guard.clear()
