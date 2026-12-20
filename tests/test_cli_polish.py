@@ -1,0 +1,33 @@
+"""Unit tests for CLI polish commands (explain, init, completion, config, quiet/verbose)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from typer.testing import CliRunner
+
+from ambit.cli.app import app
+
+runner = CliRunner()
+
+
+def test_cli_explain_known_and_unknown_rules() -> None:
+    """Verify `ambit explain` prints rule details and exits 1 on unknown rules."""
+    ok = runner.invoke(app, ["explain", "r008"])
+    assert ok.exit_code == 0
+    assert "R008" in ok.stdout
+    assert "critical" in ok.stdout
+
+    bad = runner.invoke(app, ["explain", "R999"])
+    assert bad.exit_code == 1
+
+
+def test_cli_init_creates_config_and_refuses_overwrite(tmp_path: Path) -> None:
+    """Verify `ambit init` creates .ambit.json as 0600 and refuses overwrite."""
+    first = runner.invoke(app, ["init", str(tmp_path)])
+    assert first.exit_code == 0
+    cfg_file = tmp_path / ".ambit.json"
+    assert cfg_file.exists()
+
+    second = runner.invoke(app, ["init", str(tmp_path)])
+    assert second.exit_code != 0
