@@ -30,16 +30,15 @@ def _extract_element_ref(node: Node, source: bytes, file_path: str) -> VariableU
     if not args:
         return None
     literal = unquote_literal(node_text(args[0], source))
-    if literal is None:
-        return None
+    is_dynamic = literal is None
     return VariableUse(
-        name=literal,
+        name="<dynamic>" if literal is None else literal,
         file_path=file_path,
         line_number=node.start_point[0] + 1,
         access_style="ENV[]",
         has_default=_has_or_default(node, source),
-        is_dynamic=False,
-        confidence=0.95,
+        is_dynamic=is_dynamic,
+        confidence=0.3 if is_dynamic else 0.95,
     )
 
 
@@ -55,17 +54,16 @@ def _extract_fetch(node: Node, source: bytes, file_path: str) -> VariableUse | N
     if not named:
         return None
     literal = unquote_literal(node_text(named[0], source))
-    if literal is None:
-        return None
+    is_dynamic = literal is None
     has_block = node.child_by_field_name("block") is not None
     return VariableUse(
-        name=literal,
+        name="<dynamic>" if literal is None else literal,
         file_path=file_path,
         line_number=node.start_point[0] + 1,
         access_style="ENV.fetch",
         has_default=(len(named) >= 2 or has_block),
-        is_dynamic=False,
-        confidence=0.95,
+        is_dynamic=is_dynamic,
+        confidence=0.3 if is_dynamic else 0.95,
     )
 
 
