@@ -60,6 +60,13 @@ and `--hide-low-confidence`. `ambit baseline PATH` saves accepted finding finger
 - `ambit completion [bash|zsh|fish]` — print shell completion setup
 - `ambit doctor` / `ambit version` — run privacy/grammar self-checks and show version
 
+## Quality & Verification
+
+- `ruff check .` — lint and formatting
+- `mypy` (`strict = true`) — static type checking
+- `pytest` (`--cov=ambit --cov-fail-under=85`) — unit, Hypothesis property, fuzz, perf, and canary tests
+- `ambit doctor` — runtime privacy guard, grammar, permission, and privilege checks
+
 ## Status
 
-Under active development (Phase 10: CLI Polish).
+Under active development (Phase 11: Hardening).
