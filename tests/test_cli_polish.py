@@ -7,6 +7,7 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from ambit.cli.app import app
+from ambit.core.config import resolve_project_config
 
 runner = CliRunner()
 
@@ -31,3 +32,11 @@ def test_cli_init_creates_config_and_refuses_overwrite(tmp_path: Path) -> None:
 
     second = runner.invoke(app, ["init", str(tmp_path)])
     assert second.exit_code != 0
+
+
+def test_resolve_project_config_autodiscovers_dot_ambit_json(tmp_path: Path) -> None:
+    """Verify resolve_project_config loads .ambit.json from project root."""
+    assert resolve_project_config(tmp_path).include_low_confidence is True
+    (tmp_path / ".ambit.json").write_text('{"include_low_confidence": false}', encoding="utf-8")
+    cfg = resolve_project_config(tmp_path)
+    assert cfg.include_low_confidence is False
