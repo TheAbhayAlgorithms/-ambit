@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ambit.core import AmbitConfig, FileKind, ScannedFile
 from ambit.detectors import (
+    CSharpDetector,
     GoDetector,
     JavaDetector,
     JavaScriptDetector,
@@ -13,6 +14,8 @@ from ambit.detectors import (
     PhpDetector,
     PythonDetector,
     RubyDetector,
+    RustDetector,
+    ShellDetector,
     TypeScriptDetector,
 )
 from canary import assert_no_canary_in_text
@@ -60,6 +63,30 @@ def test_canary_never_leaks_in_ruby_java_kotlin_php(tmp_path: Path) -> None:
         ("A.java", "java", f'class A {{ @Value("${{K:{canary}}}") String x; }}\n', JavaDetector()),
         ("A.kt", "kotlin", f'val x = System.getenv("K") ?: "{canary}"\n', KotlinDetector()),
         ("a.php", "php", f'<?php $x = env("K", "{canary}");\n', PhpDetector()),
+    ]
+    for name, lang, code, detector in samples:
+        out = _scan(tmp_path, name, lang, code, detector)
+        assert "K" in out
+        assert_no_canary_in_text(out, [canary])
+
+
+def test_canary_never_leaks_in_rust_csharp_shell(tmp_path: Path) -> None:
+    """Verify default canary values in Rust, C#, and Shell never leak."""
+    canary = "CANARY_DEFAULT_9f3c"
+    samples = [
+        (
+            "a.rs",
+            "rust",
+            f'fn f(){{ let _ = std::env::var("K").unwrap_or("{canary}".into()); }}\n',
+            RustDetector(),
+        ),
+        (
+            "A.cs",
+            "csharp",
+            f'class A{{ string x = Environment.GetEnvironmentVariable("K") ?? "{canary}"; }}\n',
+            CSharpDetector(),
+        ),
+        ("a.sh", "shell", f'echo "${{K:-{canary}}}"\n', ShellDetector()),
     ]
     for name, lang, code, detector in samples:
         out = _scan(tmp_path, name, lang, code, detector)
