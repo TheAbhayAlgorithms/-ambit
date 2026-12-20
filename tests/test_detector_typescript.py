@@ -34,3 +34,17 @@ def test_ts_detector_process_env_and_casts(tmp_path: Path) -> None:
     assert by_name["DATABASE_URL"].has_default is False
     assert by_name["PORT"].has_default is True
     assert by_name["VITE_API"].has_default is False
+
+
+def test_tsx_detector_reads_env_inside_jsx(tmp_path: Path) -> None:
+    """Verify TypeScriptDetector parses .tsx files using the TSX grammar."""
+    code = (
+        "export function Banner() {\n"
+        "  const title = process.env.NEXT_PUBLIC_TITLE || 'Ambit';\n"
+        "  return <h1>{title}</h1>;\n"
+        "}\n"
+    )
+    uses = TypeScriptDetector().detect(_make_ts_file(tmp_path, "Banner.tsx", code), AmbitConfig())
+    assert len(uses) == 1
+    assert uses[0].name == "NEXT_PUBLIC_TITLE"
+    assert uses[0].has_default is True
