@@ -7,7 +7,12 @@ import typer
 
 from ambit import __version__
 from ambit.cli.doctor import format_doctor_report, run_doctor_checks
-from ambit.generate import generate_env_docs, generate_env_example, write_generated_file
+from ambit.generate import (
+    generate_env_docs,
+    generate_env_example,
+    generate_env_schema,
+    write_generated_file,
+)
 from ambit.privacy import output_guard
 from ambit.registry_factory import build_default_pipeline
 
@@ -54,10 +59,17 @@ def generate(
     stdout: Annotated[
         bool, typer.Option("--stdout", help="Print generated output to stdout.")
     ] = False,
+    schema: Annotated[
+        bool, typer.Option("--schema", help="Generate JSON Schema instead of .env.example.")
+    ] = False,
 ) -> None:
-    """Generate a placeholder-only .env.example (dry-run by default)."""
+    """Generate a placeholder-only .env.example or JSON Schema (dry-run by default)."""
     result = build_default_pipeline().run(path)
-    generated = generate_env_example(result.uses, result.declarations)
+    generated = (
+        generate_env_schema(result.uses, result.declarations)
+        if schema
+        else generate_env_example(result.uses, result.declarations)
+    )
     write_generated_file(generated, output_path=output, to_stdout=stdout)
 
 
