@@ -6,7 +6,7 @@ from typing import Annotated, Optional
 import typer
 
 from ambit import __version__
-from ambit.analysis import filter_by_confidence
+from ambit.analysis import diff_env_keys, filter_by_confidence
 from ambit.analysis.exit_codes import evaluate_exit_code
 from ambit.cli.doctor import format_doctor_report, run_doctor_checks
 from ambit.core import AmbitConfig, ScanReport
@@ -128,6 +128,21 @@ def baseline(
     output_guard.emit_stdout(
         f"Saved baseline with {len(base.fingerprints)} fingerprints to {output}.\n"
     )
+
+
+@app.command()
+def diff(
+    file_a: Annotated[Path, typer.Argument(help="First dotenv file to compare.")],
+    file_b: Annotated[Path, typer.Argument(help="Second dotenv file to compare.")],
+) -> None:
+    """Compare two dotenv files by variable key names only."""
+    res = diff_env_keys(file_a, file_b)
+    lines = [
+        f"Only in {file_a.name}: {', '.join(res.only_in_a) or '(none)'}",
+        f"Only in {file_b.name}: {', '.join(res.only_in_b) or '(none)'}",
+        f"In both: {len(res.in_both)} keys",
+    ]
+    output_guard.emit_stdout("\n".join(lines) + "\n")
 
 
 @app.command()
