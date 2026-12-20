@@ -25,7 +25,11 @@ from ambit.generate import (
     write_generated_file,
 )
 from ambit.logger import AmbitLogger
-from ambit.privacy import output_guard, write_owner_only_new
+from ambit.privacy import (
+    output_guard,
+    sanitise_exception,
+    write_owner_only_new,
+)
 from ambit.registry_factory import build_default_pipeline
 from ambit.reporters import emit_report
 
@@ -294,5 +298,12 @@ def docs(
 
 
 def main() -> None:
-    """Run the Ambit CLI application."""
-    app()
+    """Run the Ambit CLI application with sanitised error handling."""
+    try:
+        app()
+    except typer.Exit:
+        raise
+    except Exception as exc:
+        safe = sanitise_exception(exc, debug=_STATE.debug)
+        output_guard.emit_stderr(f"Error: {safe}\n")
+        raise typer.Exit(code=1) from None
