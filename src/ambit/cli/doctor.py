@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ambit.detectors import available_grammars
 from ambit.privacy import (
     OWNER_ONLY_FILE_MODE,
     SecretLeakDetectedError,
@@ -82,6 +83,17 @@ def run_doctor_checks() -> list[DoctorCheck]:
             name="owner_only_permissions",
             passed=perms_ok,
             detail="0600 enforced for new reports",
+        )
+    )
+
+    grammars = available_grammars()
+    loaded_count = sum(1 for ok in grammars.values() if ok)
+    all_grammars = loaded_count == len(grammars)
+    checks.append(
+        DoctorCheck(
+            name="pinned_grammars",
+            passed=all_grammars,
+            detail=f"{loaded_count}/{len(grammars)} pre-installed grammars ready",
         )
     )
     return checks
