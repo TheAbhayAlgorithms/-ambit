@@ -26,8 +26,10 @@ from ambit.generate import (
 )
 from ambit.logger import AmbitLogger
 from ambit.privacy import (
+    install_netguard,
     output_guard,
     sanitise_exception,
+    uninstall_netguard,
     write_owner_only_new,
 )
 from ambit.registry_factory import build_default_pipeline
@@ -298,7 +300,8 @@ def docs(
 
 
 def main() -> None:
-    """Run the Ambit CLI application with sanitised error handling."""
+    """Run the Ambit CLI application with netguard and sanitised error handling."""
+    install_netguard()
     try:
         app()
     except typer.Exit:
@@ -307,3 +310,6 @@ def main() -> None:
         safe = sanitise_exception(exc, debug=_STATE.debug)
         output_guard.emit_stderr(f"Error: {safe}\n")
         raise typer.Exit(code=1) from None
+    finally:
+        uninstall_netguard()
+        output_guard.clear()
