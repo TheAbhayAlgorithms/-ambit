@@ -13,6 +13,9 @@ from ambit.detectors.ast_utils import iter_nodes, node_text, read_bounded_bytes
 from ambit.detectors.fallback import scan_literal_fallback
 from ambit.detectors.ts_loader import create_parser
 
+_SHELL_BUILTINS = frozenset(
+    {"PATH", "HOME", "PWD", "OLDPWD", "USER", "SHELL", "IFS", "LINENO", "RANDOM", "SHLVL"}
+)
 _SIMPLE_VAR_RE = re.compile(r"^\$([A-Za-z_][A-Za-z0-9_]*)$")
 _BRACED_VAR_RE = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:-|:=|-|=)(.*))?\}$")
 
@@ -65,13 +68,26 @@ class ShellDetector:
                 raw_bytes.decode("utf-8", errors="ignore"),
             )
         tree = parser.parse(raw_bytes)
+        local_vars: set[str] = set()
         uses: list[VariableUse] = []
         for node in iter_nodes(
             tree.root_node,
             max_depth=config.max_syntax_depth,
             timeout_seconds=config.per_file_timeout_seconds,
         ):
+            if node.type == "variable_assignment":
+                name_node = node.child_by_field_name("name")
+                is_exported = (
+                    node.parent is not None and node.parent.type == "declaration_command"
+                )
+                if name_node is not None and not is_exported:
+                    local_vars.add(node_text(name_node, raw_bytes))
+                continue
             use = _extract_shell_expansion(node, raw_bytes, scanned_file.relative_path)
-            if use is not None:
+            if (
+                use is not None
+                and use.name not in local_vars
+                and use.name not in _SHELL_BUILTINS
+            ):
                 uses.append(use)
         return tuple(uses)
