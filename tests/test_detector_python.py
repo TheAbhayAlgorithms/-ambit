@@ -37,3 +37,24 @@ def test_python_detector_literal_reads_and_defaults(tmp_path: Path) -> None:
     assert by_name["PORT"].has_default is True
     assert by_name["HOST"].has_default is False
     assert by_name["MODE"].has_default is True
+
+
+def test_python_detector_dynamic_keys_and_helpers(tmp_path: Path) -> None:
+    """Verify dynamic keys are low-confidence and config helpers are detected."""
+    code = (
+        "import os\n"
+        "key = 'DYNAMIC_NAME'\n"
+        "val1 = os.environ[key]\n"
+        "val2 = os.getenv(f'PREFIX_{key}')\n"
+        'debug = config("DEBUG", default=False)\n'
+        'redis_url = env.str("REDIS_URL")\n'
+    )
+    uses = PythonDetector().detect(_make_py_file(tmp_path, code), AmbitConfig())
+    dynamics = [u for u in uses if u.is_dynamic]
+    assert len(dynamics) == 2
+    assert all(u.confidence < 0.5 for u in dynamics)
+
+    by_name = {u.name: u for u in uses if not u.is_dynamic}
+    assert set(by_name) == {"DEBUG", "REDIS_URL"}
+    assert by_name["DEBUG"].has_default is True
+    assert by_name["REDIS_URL"].has_default is False
