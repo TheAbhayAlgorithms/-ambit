@@ -33,3 +33,22 @@ def test_php_detector_getenv_and_superglobal(tmp_path: Path) -> None:
     assert set(by_name) == {"DATABASE_URL", "PORT"}
     assert by_name["DATABASE_URL"].has_default is False
     assert by_name["PORT"].has_default is True
+
+
+def test_php_detector_laravel_env_and_dynamic(tmp_path: Path) -> None:
+    """Verify Laravel env() helper defaults and dynamic keys."""
+    code = (
+        "<?php\n"
+        "$app = env('APP_NAME', 'Ambit');\n"
+        "$key = env('APP_KEY');\n"
+        "$dyn = getenv($varName);\n"
+    )
+    uses = PhpDetector().detect(_make_php_file(tmp_path, code), AmbitConfig())
+    by_name = {u.name: u for u in uses if not u.is_dynamic}
+    assert set(by_name) == {"APP_NAME", "APP_KEY"}
+    assert by_name["APP_NAME"].has_default is True
+    assert by_name["APP_KEY"].has_default is False
+
+    dynamics = [u for u in uses if u.is_dynamic]
+    assert len(dynamics) == 1
+    assert dynamics[0].confidence < 0.5
