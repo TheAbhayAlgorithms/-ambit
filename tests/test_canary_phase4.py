@@ -17,6 +17,7 @@ from ambit.detectors import (
     RustDetector,
     ShellDetector,
     TypeScriptDetector,
+    scan_literal_fallback,
 )
 from canary import assert_no_canary_in_text
 
@@ -92,3 +93,13 @@ def test_canary_never_leaks_in_rust_csharp_shell(tmp_path: Path) -> None:
         out = _scan(tmp_path, name, lang, code, detector)
         assert "K" in out
         assert_no_canary_in_text(out, [canary])
+
+
+def test_canary_never_leaks_in_literal_fallback() -> None:
+    """Verify literal fallback scanner never leaks default canary values."""
+    canary = "CANARY_FALLBACK_9f3d"
+    code = f'val = os.getenv("K", "{canary}")\n'
+    uses = scan_literal_fallback("fallback.py", code)
+    out = repr(uses)
+    assert "K" in out
+    assert_no_canary_in_text(out, [canary])
