@@ -66,3 +66,11 @@ def analyze_project(
 
     filtered = list(filter_by_confidence(raw, cfg))
     return sort_findings(filtered)
+
+
+def summarize_findings(findings: tuple[Finding, ...]) -> dict[str, int]:
+    """Return counts of findings grouped by severity level."""
+    counts = {sev.value: 0 for sev in Severity}
+    for finding in findings:
+        counts[finding.severity.value] += 1
+    return counts
