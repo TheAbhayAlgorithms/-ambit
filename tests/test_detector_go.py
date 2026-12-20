@@ -38,3 +38,25 @@ def test_go_detector_getenv_and_lookupenv(tmp_path: Path) -> None:
     assert set(by_name) == {"DATABASE_URL", "PORT"}
     assert by_name["DATABASE_URL"].has_default is False
     assert by_name["PORT"].has_default is True
+
+
+def test_go_detector_struct_tags_and_dynamic_keys(tmp_path: Path) -> None:
+    """Verify Go struct tags and dynamic os.Getenv calls are detected."""
+    code = (
+        "package main\n"
+        'import "os"\n'
+        "type Config struct {\n"
+        '  Token string `env:"API_TOKEN"`\n'
+        '  Port  string `env:"APP_PORT" envDefault:"8080"`\n'
+        "}\n"
+        "func getDyn(k string) string { return os.Getenv(k) }\n"
+    )
+    uses = GoDetector().detect(_make_go_file(tmp_path, code), AmbitConfig())
+    by_name = {u.name: u for u in uses if not u.is_dynamic}
+    assert set(by_name) == {"API_TOKEN", "APP_PORT"}
+    assert by_name["API_TOKEN"].has_default is False
+    assert by_name["APP_PORT"].has_default is True
+
+    dynamics = [u for u in uses if u.is_dynamic]
+    assert len(dynamics) == 1
+    assert dynamics[0].confidence < 0.5
