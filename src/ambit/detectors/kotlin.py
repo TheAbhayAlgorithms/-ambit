@@ -22,9 +22,7 @@ def _extract_kotlin_getenv(node: Node, source: bytes, file_path: str) -> Variabl
         return None
     arg_nodes = [
         c
-        for sub in node.children
-        if sub.type == "call_suffix"
-        for args in sub.children
+        for args in node.children
         if args.type == "value_arguments"
         for c in args.named_children
         if c.type == "value_argument"
@@ -33,7 +31,11 @@ def _extract_kotlin_getenv(node: Node, source: bytes, file_path: str) -> Variabl
         return None
     literal = unquote_literal(node_text(arg_nodes[0], source))
     is_dynamic = literal is None
-    has_elvis = node.parent is not None and node.parent.type == "elvis_expression"
+    has_elvis = (
+        node.parent is not None
+        and node.parent.type in {"elvis_expression", "binary_expression"}
+        and "?:" in node_text(node.parent, source)
+    )
     return VariableUse(
         name="<dynamic>" if literal is None else literal,
         file_path=file_path,
