@@ -62,3 +62,18 @@ def test_r001_to_r004_reconciliation() -> None:
 
     r004 = check_r004_example_missing_from_env(decls)
     assert [f.variable_name for f in r004] == ["EXAMPLE_ONLY"]
+
+
+def test_dynamic_accesses_do_not_trigger_false_r001() -> None:
+    """Verify dynamic placeholder uses (<dynamic>) are excluded from R001."""
+    dyn_uses = (
+        VariableUse(
+            name="<dynamic>",
+            file_path="dyn.py",
+            line_number=3,
+            access_style="os.getenv",
+            is_dynamic=True,
+            confidence=0.3,
+        ),
+    )
+    assert check_r001_used_not_declared(dyn_uses, ()) == ()
