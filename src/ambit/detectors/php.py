@@ -28,21 +28,22 @@ def _extract_php_call(node: Node, source: bytes, file_path: str) -> VariableUse 
     if func is None or args is None:
         return None
     func_text = node_text(func, source)
-    if func_text != "getenv":
+    if func_text not in {"getenv", "env"}:
         return None
     named = [c for c in args.named_children if c.type != "comment"]
     if not named:
         return None
     literal = unquote_literal(node_text(named[0], source))
     is_dynamic = literal is None
+    has_default = (func_text == "env" and len(named) >= 2) or _has_coalesce_default(node, source)
     return VariableUse(
         name="<dynamic>" if literal is None else literal,
         file_path=file_path,
         line_number=node.start_point[0] + 1,
-        access_style="getenv",
-        has_default=_has_coalesce_default(node, source),
+        access_style=func_text,
+        has_default=has_default,
         is_dynamic=is_dynamic,
-        confidence=0.3 if is_dynamic else 0.95,
+        confidence=0.3 if is_dynamic else (0.95 if func_text == "getenv" else 0.9),
     )
 
 
