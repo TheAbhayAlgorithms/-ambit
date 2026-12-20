@@ -12,6 +12,16 @@ from ambit.detectors.fallback import scan_literal_fallback
 from ambit.detectors.ts_loader import create_parser
 
 
+def _has_coalesce_default(node: Node, source: bytes) -> bool:
+    parent = node.parent
+    if parent is not None and parent.type == "binary_expression":
+        left = parent.child_by_field_name("left")
+        op = parent.child_by_field_name("operator")
+        if left == node and op is not None and node_text(op, source) == "??":
+            return True
+    return False
+
+
 def _extract_csharp_call(node: Node, source: bytes, file_path: str) -> VariableUse | None:
     func = node.child_by_field_name("function")
     args = node.child_by_field_name("arguments")
@@ -27,16 +37,15 @@ def _extract_csharp_call(node: Node, source: bytes, file_path: str) -> VariableU
     if not arg_nodes:
         return None
     literal = unquote_literal(node_text(arg_nodes[0], source))
-    if literal is None:
-        return None
+    is_dynamic = literal is None
     return VariableUse(
-        name=literal,
+        name="<dynamic>" if literal is None else literal,
         file_path=file_path,
         line_number=node.start_point[0] + 1,
         access_style="Environment.GetEnvironmentVariable",
-        has_default=False,
-        is_dynamic=False,
-        confidence=0.95,
+        has_default=_has_coalesce_default(node, source),
+        is_dynamic=is_dynamic,
+        confidence=0.3 if is_dynamic else 0.95,
     )
 
 
