@@ -6,7 +6,7 @@ from typing import Annotated, Optional
 import typer
 
 from ambit import __version__
-from ambit.analysis import diff_env_keys, filter_by_confidence
+from ambit.analysis import diff_env_keys, filter_by_confidence, get_rule_spec
 from ambit.analysis.exit_codes import evaluate_exit_code
 from ambit.cli.doctor import format_doctor_report, run_doctor_checks
 from ambit.core import AmbitConfig, ScanReport
@@ -143,6 +143,23 @@ def diff(
         f"In both: {len(res.in_both)} keys",
     ]
     output_guard.emit_stdout("\n".join(lines) + "\n")
+
+
+@app.command()
+def explain(
+    rule_id: Annotated[str, typer.Argument(help="Rule identifier such as R001 or R008.")],
+) -> None:
+    """Explain an audit rule and how to remediate it."""
+    spec = get_rule_spec(rule_id)
+    if spec is None:
+        output_guard.emit_stderr(f"Unknown rule ID: {rule_id}\n")
+        raise typer.Exit(code=1)
+    text = (
+        f"{spec.rule_id} - {spec.title} (default severity: {spec.default_severity.value})\n"
+        f"Summary: {spec.summary}\n"
+        f"Fix: {spec.remediation}\n"
+    )
+    output_guard.emit_stdout(text)
 
 
 @app.command()
