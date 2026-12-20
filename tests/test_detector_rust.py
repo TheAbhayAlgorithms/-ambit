@@ -36,3 +36,21 @@ def test_rust_detector_var_and_macros(tmp_path: Path) -> None:
     assert by_name["DATABASE_URL"].has_default is False
     assert by_name["APP_VERSION"].has_default is False
     assert by_name["OPTIONAL_TAG"].has_default is True
+
+
+def test_rust_detector_unwrap_or_and_dynamic(tmp_path: Path) -> None:
+    """Verify unwrap_or defaults and dynamic std::env::var keys."""
+    code = (
+        "fn read(k: &str) {\n"
+        '  let port = std::env::var("PORT").unwrap_or("8080".to_string());\n'
+        "  let dyn_val = std::env::var(k);\n"
+        "}\n"
+    )
+    uses = RustDetector().detect(_make_rs_file(tmp_path, code), AmbitConfig())
+    literals = [u for u in uses if not u.is_dynamic]
+    dynamics = [u for u in uses if u.is_dynamic]
+
+    assert [u.name for u in literals] == ["PORT"]
+    assert literals[0].has_default is True
+    assert len(dynamics) == 1
+    assert dynamics[0].confidence < 0.5
