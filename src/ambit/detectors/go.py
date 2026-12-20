@@ -50,16 +50,15 @@ def _extract_go_call(node: Node, source: bytes, file_path: str) -> VariableUse |
     if not named:
         return None
     literal = unquote_literal(node_text(named[0], source))
-    if literal is None:
-        return None
+    is_dynamic = literal is None
     return VariableUse(
-        name=literal,
+        name="<dynamic>" if literal is None else literal,
         file_path=file_path,
         line_number=node.start_point[0] + 1,
         access_style=func_text,
         has_default=(func_text == "os.LookupEnv"),
-        is_dynamic=False,
-        confidence=0.95,
+        is_dynamic=is_dynamic,
+        confidence=0.3 if is_dynamic else 0.95,
     )
 
 
