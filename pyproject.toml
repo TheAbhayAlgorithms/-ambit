@@ -29,7 +29,7 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
-ignore = []
+ignore = ["UP007"]
 
 [tool.mypy]
 python_version = "3.9"

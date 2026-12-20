@@ -42,6 +42,7 @@ BROWSER_PROFILE_MARKERS = frozenset(
 _FORBIDDEN_EXACT_DIRS = frozenset(
     {
         "/etc",
+        "/private/etc",
         "/usr",
         "/bin",
         "/sbin",
@@ -83,7 +84,7 @@ def is_forbidden_root(path: Path) -> bool:
     resolved_str = resolved.as_posix()
     if resolved_str in _FORBIDDEN_EXACT_DIRS:
         return True
-    for prefix in ("/etc/", "/usr/", "/bin/", "/sbin/", "/System/"):
+    for prefix in ("/etc/", "/private/etc/", "/usr/", "/bin/", "/sbin/", "/System/"):
         if resolved_str.startswith(prefix):
             return True
     return False

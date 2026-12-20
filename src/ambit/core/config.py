@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,7 +21,7 @@ class AmbitConfig(BaseModel):
     ignore_patterns: tuple[str, ...] = ()
     include_low_confidence: bool = True
     min_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
-    fail_on: str | None = None
+    fail_on: Optional[str] = None
     debug: bool = False
     per_file_timeout_seconds: float = Field(default=5.0, gt=0.0)
     max_syntax_depth: int = Field(default=256, ge=16)

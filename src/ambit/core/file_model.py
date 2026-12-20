@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from enum import Enum
 from pathlib import Path
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict
 
@@ -97,5 +98,5 @@ class ScannedFile(BaseModel):
     path: Path
     relative_path: str
     kind: FileKind
-    language: str | None = None
+    language: Optional[str] = None
     size_bytes: int = 0

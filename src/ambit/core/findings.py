@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import Enum
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -41,7 +42,7 @@ class VariableDeclaration(BaseModel):
     source_kind: str
     file_path: str
     line_number: int = Field(ge=1)
-    meta: ValueMeta | None = None
+    meta: Optional[ValueMeta] = None
 
 
 class Finding(BaseModel):
