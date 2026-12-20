@@ -55,6 +55,34 @@ def _extract_rust_call(node: Node, source: bytes, file_path: str) -> VariableUse
     )
 
 
+def _extract_rust_macro(node: Node, source: bytes, file_path: str) -> VariableUse | None:
+    macro_node = node.child_by_field_name("macro")
+    if macro_node is None:
+        return None
+    macro_name = node_text(macro_node, source)
+    if macro_name not in {"env", "option_env"}:
+        return None
+    token_trees = [c for c in node.children if c.type == "token_tree"]
+    if not token_trees:
+        return None
+    inner_literals = [
+        unquote_literal(node_text(c, source))
+        for c in token_trees[0].named_children
+        if c.type == "string_literal"
+    ]
+    literal = inner_literals[0] if inner_literals else None
+    is_dynamic = literal is None
+    return VariableUse(
+        name="<dynamic>" if literal is None else literal,
+        file_path=file_path,
+        line_number=node.start_point[0] + 1,
+        access_style=f"{macro_name}!",
+        has_default=(macro_name == "option_env" or _has_unwrap_default(node, source)),
+        is_dynamic=is_dynamic,
+        confidence=0.3 if is_dynamic else 0.95,
+    )
+
+
 class RustDetector:
     """Detects environment variable reads in Rust source files."""
 
@@ -78,6 +106,10 @@ class RustDetector:
         ):
             if node.type == "call_expression":
                 use = _extract_rust_call(node, raw_bytes, scanned_file.relative_path)
+                if use is not None:
+                    uses.append(use)
+            elif node.type == "macro_invocation":
+                use = _extract_rust_macro(node, raw_bytes, scanned_file.relative_path)
                 if use is not None:
                     uses.append(use)
         return tuple(uses)
