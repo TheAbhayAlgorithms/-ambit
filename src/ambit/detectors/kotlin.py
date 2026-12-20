@@ -32,16 +32,16 @@ def _extract_kotlin_getenv(node: Node, source: bytes, file_path: str) -> Variabl
     if not arg_nodes:
         return None
     literal = unquote_literal(node_text(arg_nodes[0], source))
-    if literal is None:
-        return None
+    is_dynamic = literal is None
+    has_elvis = node.parent is not None and node.parent.type == "elvis_expression"
     return VariableUse(
-        name=literal,
+        name="<dynamic>" if literal is None else literal,
         file_path=file_path,
         line_number=node.start_point[0] + 1,
         access_style="System.getenv",
-        has_default=False,
-        is_dynamic=False,
-        confidence=0.95,
+        has_default=has_elvis,
+        is_dynamic=is_dynamic,
+        confidence=0.3 if is_dynamic else 0.95,
     )
 
 
