@@ -11,7 +11,7 @@ from typer.testing import CliRunner
 
 from ambit.cli.app import app, main
 from ambit.core.config import resolve_project_config
-from ambit.privacy import output_guard
+from ambit.privacy import is_netguard_active, output_guard
 
 runner = CliRunner()
 
@@ -92,3 +92,16 @@ def test_main_sanitises_unexpected_exceptions(
         assert canary not in captured.err
     finally:
         output_guard.clear()
+
+
+def test_main_activates_and_restores_netguard(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify main() activates netguard during execution and restores it on exit."""
+    observed: list[bool] = []
+
+    def _check_active() -> None:
+        observed.append(is_netguard_active())
+
+    monkeypatch.setattr(sys.modules["ambit.cli.app"], "app", _check_active)
+    main()
+    assert observed == [True]
+    assert is_netguard_active() is False
