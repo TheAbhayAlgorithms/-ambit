@@ -20,7 +20,7 @@ _LITERAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("go_env", re.compile(r"""os\.(?:Getenv|LookupEnv)\(\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*\)""")),
     ("ruby_env", re.compile(r"""ENV(?:\.fetch)?\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]""")),
     ("java_getenv", re.compile(r"""System\.getenv\(\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*\)""")),
-    ("php_getenv", re.compile(r"""(?:getenv|env)\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]""")),
+    ("php_getenv", re.compile(r"""\b(?:getenv|env)\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]""")),
     (
         "rust_env",
         re.compile(r"""(?:std::env::var|env!|option_env!)\(\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*\)"""),
@@ -32,9 +32,14 @@ _LITERAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 def scan_literal_fallback(file_path: str, text: str) -> tuple[VariableUse, ...]:
     """Scan ``text`` for literal environment variable reads without a grammar."""
     results: list[VariableUse] = []
+    seen: set[tuple[str, int]] = set()
     for line_no, line in enumerate(text.splitlines(), start=1):
         for style, pattern in _LITERAL_PATTERNS:
             for match in pattern.finditer(line):
+                key = (match.group(1), line_no)
+                if key in seen:
+                    continue
+                seen.add(key)
                 results.append(
                     VariableUse(
                         name=match.group(1),
