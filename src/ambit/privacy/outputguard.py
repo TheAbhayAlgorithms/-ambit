@@ -27,7 +27,7 @@ class OutputGuard:
 
     __slots__ = ("_lock", "_min_length", "_seen")
 
-    def __init__(self, *, min_length: int = 4) -> None:
+    def __init__(self, *, min_length: int = 8) -> None:
         """Initialize the output guard.
 
         Args:

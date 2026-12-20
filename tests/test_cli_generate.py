@@ -47,3 +47,17 @@ def test_cli_docs_stdout_and_write_new_file(tmp_path: Path) -> None:
     assert res_write.exit_code == 0
     assert out_md.exists()
     assert "| `PORT` |" in out_md.read_text(encoding="utf-8")
+
+
+def test_cli_generate_schema_stdout(tmp_path: Path) -> None:
+    """Verify `ambit generate --schema --stdout` outputs valid JSON Schema."""
+    project = tmp_path / "fake_schema_proj"
+    project.mkdir()
+    (project / "app.py").write_text(
+        'import os\nDB = os.environ["DATABASE_URL"]\n',
+        encoding="utf-8",
+    )
+
+    res = runner.invoke(app, ["generate", str(project), "--schema", "--stdout"])
+    assert res.exit_code == 0
+    assert '"DATABASE_URL"' in res.stdout
