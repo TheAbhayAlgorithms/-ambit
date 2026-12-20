@@ -274,7 +274,8 @@ def generate(
     ] = False,
 ) -> None:
     """Generate a placeholder-only .env.example or JSON Schema (dry-run by default)."""
-    result = build_default_pipeline().run(path)
+    cfg = resolve_project_config(path, _STATE.config_path)
+    result = build_default_pipeline().run(path, config=cfg)
     generated = (
         generate_env_schema(result.uses, result.declarations)
         if schema
@@ -301,7 +302,8 @@ def docs(
     ] = False,
 ) -> None:
     """Generate ENV.md documentation (dry-run by default)."""
-    result = build_default_pipeline().run(path)
+    cfg = resolve_project_config(path, _STATE.config_path)
+    result = build_default_pipeline().run(path, config=cfg)
     generated = generate_env_docs(result.uses, result.declarations)
     write_generated_file(generated, output_path=output, to_stdout=stdout)
 
