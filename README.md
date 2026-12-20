@@ -67,6 +67,32 @@ and `--hide-low-confidence`. `ambit baseline PATH` saves accepted finding finger
 - `pytest` (`--cov=ambit --cov-fail-under=85`) — unit, Hypothesis property, fuzz, perf, and canary tests
 - `ambit doctor` — runtime privacy guard, grammar, permission, and privilege checks
 
+## Quick Demo
+
+```bash
+# Install isolated via pipx
+pipx install ambit
+
+# Verify privacy guards, grammars, and permissions
+ambit doctor
+
+# Audit a project (terminal or SARIF)
+ambit scan ./my-project
+ambit check ./my-project --fail-on error --format sarif
+
+# Preview a placeholder-only .env.example (dry-run by default)
+ambit generate ./my-project
+ambit generate ./my-project --output .env.example
+```
+
+## Documentation
+
+- [Audit Rules (`R001`–`R018`)](docs/RULES.md)
+- [Language Detectors](docs/DETECTORS.md)
+- [Privacy Guarantees & Verification](docs/PRIVACY.md)
+- [Security Policy](SECURITY.md)
+- [Changelog](CHANGELOG.md)
+
 ## Status
 
-Under active development (Phase 11: Hardening).
+`0.1.0` — Ready for release.
