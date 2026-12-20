@@ -77,6 +77,14 @@ def classify_file_kind(relative_path: Path) -> FileKind:
         or (".circleci/" in posix and lower_name == "config.yml")
     ):
         return FileKind.CI
+    if relative_path.suffix.lower() in {".yml", ".yaml"} and (
+        any(seg in posix for seg in ("k8s/", "kubernetes/", "manifests/", "deploy/"))
+        or any(
+            tok in lower_name
+            for tok in ("k8s", "deployment", "secret", "configmap", "statefulset")
+        )
+    ):
+        return FileKind.KUBERNETES
     if relative_path.suffix.lower() in {".tf", ".tfvars"}:
         return FileKind.TERRAFORM
     if lower_name in {"makefile", "gnumakefile"}:

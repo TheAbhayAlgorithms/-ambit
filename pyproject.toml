@@ -26,6 +26,9 @@ dependencies = [
     "tree-sitter-rust==0.23.2",
     "tree-sitter-c-sharp==0.23.1",
     "tree-sitter-bash==0.23.3",
+    "ruamel.yaml==0.18.10",
+    "python-hcl2==6.1.1",
+    "dockerfile-parse==2.0.1",
 ]
 
 [project.scripts]

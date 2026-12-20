@@ -16,6 +16,13 @@ Ambit detects literal and dynamic environment variable reads (and records only a
 Python, JavaScript, TypeScript/TSX, Go, Ruby, Java, Kotlin, PHP, Rust, C#, and Shell.
 Parsing uses pinned, pre-installed tree-sitter grammars with a safe literal-pattern fallback.
 
+## Declaration Sources
+
+Ambit extracts declared variable keys (never values) from `.env` and example files,
+Docker Compose, Dockerfiles (`ENV`/`ARG`), Kubernetes manifests (keys only for `Secret` and `ConfigMap`),
+GitHub Actions (`env`, `secrets.*`, `vars.*`), GitLab CI, CircleCI, Terraform (`.tf`/`.tfvars`),
+Makefiles, `package.json` scripts, and Markdown documentation tables.
+
 ## Status
 
-Under active development (Phase 4: Language Detectors).
+Under active development (Phase 5: Declaration Sources).
