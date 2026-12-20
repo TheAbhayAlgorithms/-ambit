@@ -29,6 +29,7 @@ dependencies = [
     "ruamel.yaml==0.18.10",
     "python-hcl2==6.1.1",
     "dockerfile-parse==2.0.1",
+    "rapidfuzz==3.12.2",
 ]
 
 [project.scripts]
