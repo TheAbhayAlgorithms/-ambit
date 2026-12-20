@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ambit.core.config import AmbitConfig
@@ -10,6 +11,8 @@ from ambit.core.findings import VariableDeclaration
 from ambit.privacy import output_guard
 from ambit.sources.yaml_utils import load_safe_yaml_documents, read_bounded_text
 from ambit.valueblind import classify_value
+
+_GHA_EXPR_RE = re.compile(r"\$\{\{\s*(secrets|vars)\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
 
 
 def _find_line(lines: list[str], key: str) -> int:
@@ -66,4 +69,16 @@ class GitHubActionsSource:
                             meta=classify_value(val_str),
                         )
                     )
+        for line_no, line in enumerate(lines, start=1):
+            for match in _GHA_EXPR_RE.finditer(line):
+                ns, name = match.group(1), match.group(2)
+                decls.append(
+                    VariableDeclaration(
+                        name=name,
+                        source_kind=f"github_actions_{ns}",
+                        file_path=scanned_file.relative_path,
+                        line_number=line_no,
+                        meta=None,
+                    )
+                )
         return tuple(decls)
