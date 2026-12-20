@@ -14,6 +14,7 @@ Ambit is designed so that raw environment variable values cannot be printed, log
 - **Key-only drift & diff**: Environment drift (`R015`) and `diff_env_keys` compare variable key names only and never compare or retain values.
 - **Placeholder-only generators**: `.env.example`, `ENV.md`, and JSON Schema generators synthesize placeholders from variable names and harmless `ValueShape` flags only, default to dry-run, refuse existing paths and `.env*` targets, and write new files as `0600`.
 - **Report files**: Terminal, JSON, Markdown, and SARIF reports pass through `OutputGuard`, include a privacy notice header, and are written with `0600` permissions when `--output` is given.
+- **CLI runtime lifecycle**: `ambit` activates `netguard` before command execution, sanitises unexpected exceptions, and clears `OutputGuard` on exit.
 
 ## How to Verify
 
