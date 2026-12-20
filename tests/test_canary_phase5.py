@@ -10,10 +10,14 @@ from ambit.sources import (
     CircleCISource,
     ComposeSource,
     DockerfileSource,
+    DocsTableSource,
     DotenvSource,
     GitHubActionsSource,
     GitLabCISource,
     KubernetesSource,
+    MakefileSource,
+    PackageJsonSource,
+    TerraformSource,
 )
 from canary import assert_no_canary_in_text
 
@@ -83,6 +87,43 @@ def test_canary_k8s_and_ci_sources(tmp_path: Path) -> None:
             ),
             CircleCISource().extract(
                 ScannedFile(path=cc, relative_path=".circleci/config.yml", kind=FileKind.CI),
+                AmbitConfig(),
+            ),
+        )
+        assert_no_canary_in_text(repr(res), [canary])
+    finally:
+        output_guard.clear()
+
+
+def test_canary_tf_make_pkg_docs_sources(tmp_path: Path) -> None:
+    """Verify Terraform, Makefile, package.json, and docs never leak canaries."""
+    canary = "CANARY_MISC_9f3c"
+    tf = tmp_path / "main.tf"
+    tf.write_text(f'variable "t" {{ default = "{canary}" }}\n', encoding="utf-8")
+    mf = tmp_path / "Makefile"
+    mf.write_text(f"M := {canary}\n", encoding="utf-8")
+    pkg = tmp_path / "package.json"
+    pkg.write_text(f'{{"scripts":{{"s":"P={canary} node a.js"}}}}', encoding="utf-8")
+    doc = tmp_path / "README.md"
+    doc.write_text(f"| Var | Val |\n| --- | --- |\n| D | {canary} |\n", encoding="utf-8")
+
+    output_guard.clear()
+    try:
+        res = (
+            TerraformSource().extract(
+                ScannedFile(path=tf, relative_path="main.tf", kind=FileKind.TERRAFORM),
+                AmbitConfig(),
+            ),
+            MakefileSource().extract(
+                ScannedFile(path=mf, relative_path="Makefile", kind=FileKind.MAKEFILE),
+                AmbitConfig(),
+            ),
+            PackageJsonSource().extract(
+                ScannedFile(path=pkg, relative_path="package.json", kind=FileKind.PACKAGE_JSON),
+                AmbitConfig(),
+            ),
+            DocsTableSource().extract(
+                ScannedFile(path=doc, relative_path="README.md", kind=FileKind.DOCS),
                 AmbitConfig(),
             ),
         )
