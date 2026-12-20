@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ambit"
+version = "0.1.0"
+description = "A value-blind environment variable auditor for the terminal."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = [
+    "typer==0.15.2",
+    "rich==13.9.4",
+]
+
+[project.scripts]
+ambit = "ambit.cli.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
