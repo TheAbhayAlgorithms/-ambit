@@ -28,16 +28,17 @@ def _extract_getenv(node: Node, source: bytes, file_path: str) -> VariableUse | 
     if not named:
         return None
     literal = unquote_literal(node_text(named[0], source))
-    if literal is None:
-        return None
+    is_dynamic = literal is None
+    parent_text = node_text(node.parent, source) if node.parent is not None else ""
+    has_default = "orElse" in parent_text or "getOrDefault" in parent_text
     return VariableUse(
-        name=literal,
+        name="<dynamic>" if literal is None else literal,
         file_path=file_path,
         line_number=node.start_point[0] + 1,
         access_style="System.getenv",
-        has_default=False,
-        is_dynamic=False,
-        confidence=0.95,
+        has_default=has_default,
+        is_dynamic=is_dynamic,
+        confidence=0.3 if is_dynamic else 0.95,
     )
 
 
