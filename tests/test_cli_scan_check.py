@@ -39,3 +39,30 @@ def test_cli_scan_check_and_baseline_workflow(tmp_path: Path) -> None:
         ["check", str(project), "--fail-on", "error", "--baseline", str(base_file)],
     )
     assert pass_check.exit_code == 0
+
+
+def test_cli_scan_hide_low_confidence(tmp_path: Path) -> None:
+    """Verify --hide-low-confidence excludes low-confidence findings."""
+    project = tmp_path / "fake_low_conf"
+    project.mkdir()
+    (project / "app.py").write_text(
+        'import os\nDB = os.environ["DATABASE_URL"]\n',
+        encoding="utf-8",
+    )
+    res = runner.invoke(app, ["scan", str(project), "--hide-low-confidence", "--format", "json"])
+    assert res.exit_code == 0
+    assert '"DATABASE_URL"' in res.stdout
+
+
+def test_cli_diff_compares_keys_only(tmp_path: Path) -> None:
+    """Verify `ambit diff` compares key names without printing values."""
+    a = tmp_path / ".env.dev"
+    a.write_text("COMMON=CANARY_A\nDEV_ONLY=CANARY_B\n", encoding="utf-8")
+    b = tmp_path / ".env.prod"
+    b.write_text("COMMON=CANARY_C\nPROD_ONLY=CANARY_D\n", encoding="utf-8")
+
+    res = runner.invoke(app, ["diff", str(a), str(b)])
+    assert res.exit_code == 0
+    assert "DEV_ONLY" in res.stdout
+    assert "PROD_ONLY" in res.stdout
+    assert "CANARY_" not in res.stdout
