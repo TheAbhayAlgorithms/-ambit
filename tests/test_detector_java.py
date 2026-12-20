@@ -38,3 +38,21 @@ def test_java_detector_system_getenv_and_dynamic(tmp_path: Path) -> None:
     assert literals[0].has_default is False
     assert len(dynamics) == 1
     assert dynamics[0].confidence < 0.5
+
+
+def test_java_detector_spring_value_placeholders(tmp_path: Path) -> None:
+    """Verify Spring @Value placeholders record has_default without default value."""
+    code = (
+        "public class Settings {\n"
+        '  @Value("${JWT_SECRET}")\n'
+        "  private String jwt;\n"
+        '  @Value("${APP_PORT:8080}")\n'
+        "  private String port;\n"
+        "}\n"
+    )
+    uses = JavaDetector().detect(_make_java_file(tmp_path, code), AmbitConfig())
+    by_name = {u.name: u for u in uses}
+
+    assert set(by_name) == {"JWT_SECRET", "APP_PORT"}
+    assert by_name["JWT_SECRET"].has_default is False
+    assert by_name["APP_PORT"].has_default is True
