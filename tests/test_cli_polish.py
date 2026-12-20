@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
+import pytest
+import typer
 from typer.testing import CliRunner
 
-from ambit.cli.app import app
+from ambit.cli.app import app, main
 from ambit.core.config import resolve_project_config
+from ambit.privacy import output_guard
 
 runner = CliRunner()
 
@@ -67,3 +71,24 @@ def test_cli_completion_supported_and_unsupported_shells() -> None:
 
     bad = runner.invoke(app, ["completion", "powershell"])
     assert bad.exit_code == 1
+
+
+def test_main_sanitises_unexpected_exceptions(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Verify main() scrubs secrets from unexpected exceptions."""
+    canary = "CANARY_MAIN_ERR_9f3a"
+    output_guard.register_seen(canary)
+    try:
+        def _boom() -> None:
+            raise RuntimeError(f"crashed near {canary}")
+
+        monkeypatch.setattr(sys.modules["ambit.cli.app"], "app", _boom)
+        with pytest.raises(typer.Exit) as exc_info:
+            main()
+        assert exc_info.value.exit_code == 1
+        captured = capsys.readouterr()
+        assert canary not in captured.err
+    finally:
+        output_guard.clear()
