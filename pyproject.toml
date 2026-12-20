@@ -30,6 +30,7 @@ dependencies = [
     "python-hcl2==6.1.1",
     "dockerfile-parse==2.0.1",
     "rapidfuzz==3.12.2",
+    "hypothesis==6.127.9",
 ]
 
 [project.scripts]

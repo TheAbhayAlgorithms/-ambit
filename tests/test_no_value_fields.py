@@ -6,6 +6,7 @@ import dataclasses
 import inspect
 
 from ambit.core import Finding, ScannedFile, ScanReport, VariableDeclaration, VariableUse
+from ambit.generate import GeneratedFile
 from ambit.logger import AmbitLogger
 from ambit.valueblind.models import LengthBucket, TokenEntry, ValueMeta, ValueShape
 
@@ -50,7 +51,14 @@ def test_logger_signature_has_no_value_parameter() -> None:
 
 def test_core_pydantic_models_have_no_value_or_excerpt_fields() -> None:
     """Verify core reportable Pydantic models cannot hold values or code excerpts."""
-    for model_cls in (ScannedFile, VariableUse, VariableDeclaration, Finding, ScanReport):
+    for model_cls in (
+        ScannedFile,
+        VariableUse,
+        VariableDeclaration,
+        Finding,
+        ScanReport,
+        GeneratedFile,
+    ):
         field_names = set(model_cls.model_fields)
         assert field_names.isdisjoint(_FORBIDDEN_FIELD_NAMES), (
             f"{model_cls.__name__} has forbidden value-like fields"

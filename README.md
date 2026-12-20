@@ -36,6 +36,12 @@ Ambit also checks for `R008` (secret-looking names behind client prefixes), `R00
 example files), `R012` (hard-coded secret defaults), `R013` (whole-environment dumps),
 `R016` (Dockerfile `ENV`/`ARG` secret baking), and `R018` (deprecated annotations).
 
+## Generators
+
+`ambit generate PATH` renders a grouped, commented `.env.example` (or JSON Schema with `--schema`),
+and `ambit docs PATH` renders `ENV.md`. Both default to dry-run and require `--output NEW_PATH`
+to write a brand new `0600` file (never overwriting existing files or `.env*` targets).
+
 ## Status
 
-Under active development (Phase 7: Exposure and Leak Checks).
+Under active development (Phase 8: Generators).

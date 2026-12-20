@@ -12,6 +12,7 @@ Ambit is designed so that raw environment variable values cannot be printed, log
 - **Zero network calls**: `src/ambit/privacy/netguard.py` blocks non-loopback Python sockets as an in-process tripwire (native extensions or external tools can bypass Python hooks, so use OS firewalls or `--network none` containers for hard isolation).
 - **Safe declaration parsers**: YAML files use `ruamel.yaml` in safe mode, HCL2 and Dockerfiles are parsed statically without execution, Kubernetes Secrets/ConfigMaps extract keys only, and all seen values are registered with `OutputGuard` and immediately dropped.
 - **Key-only drift & diff**: Environment drift (`R015`) and `diff_env_keys` compare variable key names only and never compare or retain values.
+- **Placeholder-only generators**: `.env.example`, `ENV.md`, and JSON Schema generators synthesize placeholders from variable names and harmless `ValueShape` flags only, default to dry-run, refuse existing paths and `.env*` targets, and write new files as `0600`.
 
 ## How to Verify
 
