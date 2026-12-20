@@ -34,3 +34,21 @@ def test_kotlin_detector_getenv_and_elvis_default(tmp_path: Path) -> None:
     assert set(by_name) == {"DATABASE_URL", "PORT"}
     assert by_name["DATABASE_URL"].has_default is False
     assert by_name["PORT"].has_default is True
+
+
+def test_kotlin_detector_spring_and_dynamic(tmp_path: Path) -> None:
+    """Verify Kotlin Spring @Value placeholders and dynamic System.getenv."""
+    code = (
+        "class Config {\n"
+        '  @Value("${API_SECRET}")\n'
+        '  var secret: String = ""\n'
+        "  fun read(k: String): String? = System.getenv(k)\n"
+        "}\n"
+    )
+    uses = KotlinDetector().detect(_make_kt_file(tmp_path, code), AmbitConfig())
+    literals = [u for u in uses if not u.is_dynamic]
+    dynamics = [u for u in uses if u.is_dynamic]
+
+    assert [u.name for u in literals] == ["API_SECRET"]
+    assert len(dynamics) == 1
+    assert dynamics[0].confidence < 0.5
