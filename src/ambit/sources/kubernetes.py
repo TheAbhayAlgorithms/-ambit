@@ -52,6 +52,26 @@ class KubernetesSource:
         for doc in load_safe_yaml_documents(text):
             if not isinstance(doc, dict):
                 continue
+            kind = str(doc.get("kind", ""))
+            if kind in {"ConfigMap", "Secret"}:
+                for section in ("data", "stringData"):
+                    mapping = doc.get(section)
+                    if not isinstance(mapping, dict):
+                        continue
+                    for raw_key, raw_val in mapping.items():
+                        key = str(raw_key)
+                        val_str = "" if raw_val is None else str(raw_val)
+                        if val_str:
+                            output_guard.register_seen(val_str)
+                        decls.append(
+                            VariableDeclaration(
+                                name=key,
+                                source_kind=f"kubernetes_{kind.lower()}",
+                                file_path=scanned_file.relative_path,
+                                line_number=_find_line(lines, key),
+                                meta=classify_value(val_str),
+                            )
+                        )
             for container in _walk_containers(doc):
                 env_list = container.get("env")
                 if isinstance(env_list, list):
