@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import re
 
 from dockerfile_parse import DockerfileParser  # type: ignore[import-untyped]
@@ -29,8 +30,7 @@ class DockerfileSource:
         if text is None:
             return ()
 
-        parser = DockerfileParser()
-        parser.content = text
+        parser = DockerfileParser(fileobj=io.StringIO(text))
         decls: list[VariableDeclaration] = []
 
         for instr in parser.structure:
