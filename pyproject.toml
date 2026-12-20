@@ -37,4 +37,10 @@ packages = ["ambit"]
 warn_unreachable = true
 show_error_codes = true
 
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra -q"
+
+
 
