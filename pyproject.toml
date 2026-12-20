@@ -29,3 +29,12 @@ src = ["src", "tests"]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 ignore = []
 
+[tool.mypy]
+python_version = "3.9"
+strict = true
+mypy_path = "src"
+packages = ["ambit"]
+warn_unreachable = true
+show_error_codes = true
+
+
