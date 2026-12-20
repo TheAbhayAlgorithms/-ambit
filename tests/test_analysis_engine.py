@@ -37,3 +37,20 @@ def test_analyze_project_runs_all_phase6_rules_and_sorts() -> None:
     findings = analyze_project(uses, decls)
     rule_ids = {f.rule_id for f in findings}
     assert {"R001", "R002", "R003", "R005", "R007"} <= rule_ids
+
+
+def test_analyze_project_orders_errors_before_warnings_and_info() -> None:
+    """Verify findings are sorted deterministically with ERROR before WARNING/INFO."""
+    uses = (
+        VariableUse(
+            name="REQ_MISSING", file_path="a.py", line_number=1, access_style="os.environ[]"
+        ),
+    )
+    decls = (
+        VariableDeclaration(
+            name="UNUSED", source_kind="dotenv", file_path=".env", line_number=1
+        ),
+    )
+    findings = analyze_project(uses, decls)
+    assert findings[0].severity.value == "error"
+    assert findings[-1].severity.value == "info"
