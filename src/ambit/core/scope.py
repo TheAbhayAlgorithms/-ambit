@@ -70,8 +70,17 @@ def is_credential_location(path: Path) -> bool:
         return True
     if path.name in CREDENTIAL_FILE_NAMES:
         return True
-    posix = path.as_posix()
+    posix = path.as_posix().replace("\\", "/")
     return any(marker in posix for marker in BROWSER_PROFILE_MARKERS)
+
+
+def is_windows_system_or_root(raw_path: str) -> bool:
+    """Return True if a Windows-style path string targets a drive root or system dir."""
+    normalized = raw_path.replace("/", "\\").rstrip("\\")
+    lower = normalized.lower()
+    if len(normalized) == 2 and normalized[1] == ":":
+        return True
+    return lower.startswith(("c:\\windows", "c:\\program files", "c:\\programdata"))
 
 
 def is_forbidden_root(path: Path) -> bool:
