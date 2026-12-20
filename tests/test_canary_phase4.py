@@ -7,8 +7,12 @@ from pathlib import Path
 from ambit.core import AmbitConfig, FileKind, ScannedFile
 from ambit.detectors import (
     GoDetector,
+    JavaDetector,
     JavaScriptDetector,
+    KotlinDetector,
+    PhpDetector,
     PythonDetector,
+    RubyDetector,
     TypeScriptDetector,
 )
 from canary import assert_no_canary_in_text
@@ -41,6 +45,21 @@ def test_canary_never_leaks_in_python_js_ts_go(tmp_path: Path) -> None:
             f'package main\ntype C struct {{ K string `env:"K" envDefault:"{canary}"` }}\n',
             GoDetector(),
         ),
+    ]
+    for name, lang, code, detector in samples:
+        out = _scan(tmp_path, name, lang, code, detector)
+        assert "K" in out
+        assert_no_canary_in_text(out, [canary])
+
+
+def test_canary_never_leaks_in_ruby_java_kotlin_php(tmp_path: Path) -> None:
+    """Verify default canary values in Ruby, Java, Kotlin, and PHP never leak."""
+    canary = "CANARY_DEFAULT_9f3b"
+    samples = [
+        ("a.rb", "ruby", f'x = ENV.fetch("K", "{canary}")\n', RubyDetector()),
+        ("A.java", "java", f'class A {{ @Value("${{K:{canary}}}") String x; }}\n', JavaDetector()),
+        ("A.kt", "kotlin", f'val x = System.getenv("K") ?: "{canary}"\n', KotlinDetector()),
+        ("a.php", "php", f'<?php $x = env("K", "{canary}");\n', PhpDetector()),
     ]
     for name, lang, code, detector in samples:
         out = _scan(tmp_path, name, lang, code, detector)
