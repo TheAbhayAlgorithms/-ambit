@@ -1,0 +1,48 @@
+"""Canary tests proving language detectors never leak default values."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from ambit.core import AmbitConfig, FileKind, ScannedFile
+from ambit.detectors import (
+    GoDetector,
+    JavaScriptDetector,
+    PythonDetector,
+    TypeScriptDetector,
+)
+from canary import assert_no_canary_in_text
+
+
+def _scan(tmp_path: Path, name: str, lang: str, code: str, detector: object) -> str:
+    path = tmp_path / name
+    path.write_text(code, encoding="utf-8")
+    sf = ScannedFile(
+        path=path,
+        relative_path=name,
+        kind=FileKind.SOURCE,
+        language=lang,
+        size_bytes=path.stat().st_size,
+    )
+    uses = detector.detect(sf, AmbitConfig())  # type: ignore[attr-defined]
+    return repr(uses)
+
+
+def test_canary_never_leaks_in_python_js_ts_go(tmp_path: Path) -> None:
+    """Verify default canary values in Python, JS, TS, and Go never appear in output."""
+    canary = "CANARY_DEFAULT_9f3a"
+    samples = [
+        ("a.py", "python", f'import os\nx = os.getenv("K", "{canary}")\n', PythonDetector()),
+        ("a.js", "javascript", f'const x = process.env.K || "{canary}";\n', JavaScriptDetector()),
+        ("a.ts", "typescript", f'const x = process.env.K ?? "{canary}";\n', TypeScriptDetector()),
+        (
+            "a.go",
+            "go",
+            f'package main\ntype C struct {{ K string `env:"K" envDefault:"{canary}"` }}\n',
+            GoDetector(),
+        ),
+    ]
+    for name, lang, code, detector in samples:
+        out = _scan(tmp_path, name, lang, code, detector)
+        assert "K" in out
+        assert_no_canary_in_text(out, [canary])
