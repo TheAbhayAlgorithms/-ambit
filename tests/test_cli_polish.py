@@ -40,3 +40,30 @@ def test_resolve_project_config_autodiscovers_dot_ambit_json(tmp_path: Path) -> 
     (tmp_path / ".ambit.json").write_text('{"include_low_confidence": false}', encoding="utf-8")
     cfg = resolve_project_config(tmp_path)
     assert cfg.include_low_confidence is False
+
+
+def test_cli_quiet_and_explicit_config(tmp_path: Path) -> None:
+    """Verify --quiet suppresses stdout and --config loads custom settings."""
+    project = tmp_path / "proj"
+    project.mkdir()
+    (project / "app.py").write_text('import os\nX = os.environ["MISSING_VAR"]\n', encoding="utf-8")
+    cfg_file = tmp_path / "custom.json"
+    cfg_file.write_text('{"max_file_bytes": 1024}', encoding="utf-8")
+
+    quiet_res = runner.invoke(app, ["--quiet", "--config", str(cfg_file), "scan", str(project)])
+    assert quiet_res.exit_code == 0
+    assert quiet_res.stdout == ""
+
+    normal_res = runner.invoke(app, ["scan", str(project), "--format", "json"])
+    assert normal_res.exit_code == 0
+    assert "MISSING_VAR" in normal_res.stdout
+
+
+def test_cli_completion_supported_and_unsupported_shells() -> None:
+    """Verify `ambit completion` emits shell hooks and rejects unknown shells."""
+    zsh = runner.invoke(app, ["completion", "zsh"])
+    assert zsh.exit_code == 0
+    assert "_AMBIT_COMPLETE=zsh_source" in zsh.stdout
+
+    bad = runner.invoke(app, ["completion", "powershell"])
+    assert bad.exit_code == 1
